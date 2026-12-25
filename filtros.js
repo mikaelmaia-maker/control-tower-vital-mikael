@@ -2,7 +2,7 @@
 const LISTAS = { cod: ['Origem', 'cod'], sit: ['Situação', 'status'], mot: ['Motorista', 'motorista'], placa: ['Placa', 'placa'] };
 const hojeBR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const br = d => d.split('-').reverse().join('/');
-let calendario, atalho = '';
+let calendario, atalho = '', urlScript = '';
 const texto = (k, v) => k === 'sit' ? nomeSt(v) : v;
 
 function rotulos() {
@@ -72,7 +72,7 @@ function baixarCsv() {
 
 const URL_SCRIPT = /^https:\/\/script\.google\.com\/(a\/)?(macros\/|[\w.-]+\/macros\/)[\w\/.-]+\/exec$/;
 function enviarSheets() {
-  const url = localStorage.getItem('ct-script') || '';
+  const url = urlScript;
   if (!URL_SCRIPT.test(url)) { $('#cfgUrl').value = url; $('#cfg').showModal(); return; }
   const f = document.createElement('form');
   f.method = 'post'; f.action = url; f.target = '_blank';
@@ -120,12 +120,12 @@ function iniciarFiltros() {
     if (b.dataset.x === 'xlsx') baixarXlsx().catch(() => alert('Não foi possível gerar o XLSX. Verifique a internet ou use CSV.'));
     if (b.dataset.x === 'csv') baixarCsv();
     if (b.dataset.x === 'sheets') enviarSheets();
-    if (b.dataset.x === 'cfg') { $('#cfgUrl').value = localStorage.getItem('ct-script') || ''; $('#cfg').showModal(); }
+    if (b.dataset.x === 'cfg') { $('#cfgUrl').value = urlScript; $('#cfg').showModal(); }
   };
   $('#cfg').onclose = () => {
     if ($('#cfg').returnValue !== 'ok') return;
     const u = $('#cfgUrl').value.trim();
-    if (URL_SCRIPT.test(u)) localStorage.setItem('ct-script', u); else alert('Endereço inválido. Use a URL do app da Web que termina em /exec.');
+    if (URL_SCRIPT.test(u)) urlScript = u; else alert('Endereço inválido. Use a URL do app da Web que termina em /exec.');
   };
   rotulos();
 }

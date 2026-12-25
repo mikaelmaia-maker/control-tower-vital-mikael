@@ -14,7 +14,11 @@ function rota(a, b) {
   const k = chave(a, b), c = cache.get(k);
   if (c && (!c.estimado || Date.now() - c.em < 120000)) return c;
   fila.set(k, [a, b]);
-  return c || null;
+  if (c) return c;
+  /* carro andou: mantém a rota do ponto mais próximo (até 10 km) enquanto recalcula, sem voltar para "Calculando" */
+  let perto = null, menor = 10;
+  for (const v of cache.values()) if (v.b && v.b.lat === b.lat && v.b.lng === b.lng) { const d = reta(v.a, a); if (d < menor) { menor = d; perto = v; } }
+  return perto;
 }
 async function proximaRota() {
   const item = fila.entries().next().value;
@@ -23,10 +27,10 @@ async function proximaRota() {
     try {
       const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=false`, { signal: AbortSignal.timeout(8000) });
       const j = await r.json();
-      cache.set(k, { km: Math.round(j.routes[0].distance / 100) / 10, min: j.routes[0].duration / 60 });
+      cache.set(k, { a, b, km: Math.round(j.routes[0].distance / 100) / 10, min: j.routes[0].duration / 60 });
     } catch {
       const km = reta(a, b) * 1.3;
-      cache.set(k, { km: Math.round(km * 10) / 10, min: km / CFG.VEL_MEDIA_KMH * 60 / CFG.FATOR_CARRETA, estimado: true, em: Date.now() });
+      cache.set(k, { a, b, km: Math.round(km * 10) / 10, min: km / CFG.VEL_MEDIA_KMH * 60 / CFG.FATOR_CARRETA, estimado: true, em: Date.now() });
     }
     fila.delete(k);
     desenhar();
@@ -55,7 +59,8 @@ function selos() {
   $('#aviso').hidden = !!hubEm;
 }
 let aba = 'geral', nomes = true, rastros = true, enquadrado = false;
-let trilhas = JSON.parse(localStorage.getItem('ct-trilhas') || '{}');
+let trilhas = {};
+localStorage.removeItem('ct-trilhas'); localStorage.removeItem('ct-script'); // apaga o que versões antigas gravaram
 const ponto = c => `<i class="dot" style="--c:${c}"></i>`;
 const corDe = s => grupoDe(s).cor;
 const corPlaca = p => `hsl(${[...p].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)} 70% 38%)`;
@@ -141,10 +146,10 @@ function desenharMapa(vis) {
     if (x.pos) {
       pontos.push(x.pos);
       const texto = `<b>${esc(x.motorista || 'Sem motorista')}</b><br>${esc(x.placa)} · ${nomeSt(x.status)}<br>Coleta: ${esc(x.cod)} (${hora(x.programada)})<br>Sinal: ${hora(x.sinal)}<br>${esc(x.local)}`;
-      marca('v' + x.placa, [forte, nomes, x.status, x.motorista].join(), () => L.circleMarker(x.pos, { radius: forte ? 11 : 8, color: '#fff', weight: 2, fillColor: corDe(x.status), fillOpacity: x.status === 'SEM SINAL' ? .55 : 1 })
+      marca('v' + x.placa, [forte, nomes, x.motorista].join(), () => L.circleMarker(x.pos, { radius: forte ? 11 : 8, color: '#fff', weight: 2, fillColor: corDe(x.status), fillOpacity: x.status === 'SEM SINAL' ? .55 : 1 })
         .bindTooltip(esc((x.motorista || x.placa).split(' ')[0]) + ' · ' + esc(x.placa), { permanent: nomes, direction: 'right', offset: [8, 0], className: 'rotulo' })
         .bindPopup(texto).on('click', () => { sel = x.id; }),
-        m => { m.setLatLng(x.pos); if (m.getPopup().getContent() !== texto) m.setPopupContent(texto); });
+        m => { m.setLatLng(x.pos); m.setStyle({ fillColor: corDe(x.status), fillOpacity: x.status === 'SEM SINAL' ? .55 : 1 }); if (m.getPopup().getContent() !== texto) m.setPopupContent(texto); });
     }
   }
   for (const [k, m] of marcas) if (!m.viva) { camada.removeLayer(m.camada); marcas.delete(k); }
@@ -179,7 +184,6 @@ addEventListener('message', e => {
     origens = e.data.origens || {};
     mmEm = e.data.em || Date.now();
     rastrear(trilhas, veiculos, cargas.map(r => placa(r.cavalo)).filter(Boolean), mmEm);
-    localStorage.setItem('ct-trilhas', JSON.stringify(trilhas));
     desenhar();
   }
 });
