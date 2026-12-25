@@ -43,6 +43,10 @@ function reta(a, b) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
+/* Mesmo nome escrito de formas diferentes vira um só; anotações no lugar do nome ficam vazias. */
+const limpo = v => String(v || '').replace(/\s+/g, ' ').trim().toUpperCase();
+const nome = v => { const n = limpo(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\./g, ' ').replace(/\s+/g, ' ').trim(); return /^CANCELAD|VALIDAR|PEGAR DADOS/.test(n) || /VALIDAR DADOS/.test(n) ? '' : n; };
+
 /* veiculos: [placa, lat, lng, horarioDoSinal, descricao] */
 function indexar(veiculos) {
   const m = new Map();
@@ -55,8 +59,8 @@ function indexar(veiculos) {
 
 /* rota(de, para) devolve {km, min, estimado} ou null enquanto não calculada */
 function avaliar(r, idx, origens, agora, rota) {
-  const p = placa(r.cavalo), o = origens[String(r.cod_origem || '').toUpperCase()] || null;
-  const x = { id: r.id, lt: r.spx_lt || '', placa: p, motorista: r.motorista || '', cod: r.cod_origem || '', uf: r.uf_origem || '',
+  const p = placa(r.cavalo), o = origens[limpo(r.cod_origem)] || null;
+  const x = { id: r.id, lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem),
     data: r.data_carregamento || '', programada: dataBR(r.data_carregamento, r.eta_origem), hub: r.status || '',
     origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '' };
   const v = p ? idx.get(p) : null;
