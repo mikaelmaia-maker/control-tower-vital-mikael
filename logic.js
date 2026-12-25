@@ -1,5 +1,5 @@
 /* Regras do painel. Funções puras: sem tela e sem rede. */
-const CFG = { SINAL_MAX_MIN: 60, FOLGA_RISCO_MIN: 60, FATOR_CARRETA: 1.25, RAIO_ORIGEM_KM: 0.5, VEL_MEDIA_KMH: 55 };
+const CFG = { SINAL_MAX_MIN: 60, FOLGA_RISCO_MIN: 60, FATOR_CARRETA: 1.25, RAIO_ORIGEM_KM: 0.5, ANTECEDENCIA_MIN: 30, VEL_MEDIA_KMH: 55 };
 const ORDEM = ['CONFLITO', 'ATRASADO', 'EM RISCO', 'SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM PLACA', 'SEM ORIGEM', 'AGUARDANDO MMRISK', 'CALCULANDO', 'SEM HORÁRIO', 'NO PRAZO', 'NA ORIGEM'];
 
 /* Visão gerencial: cinco grupos e a ação que cada situação pede. */
@@ -58,15 +58,38 @@ function indexar(veiculos) {
   return m;
 }
 
+/* O MMRisk escreve a ignição de formas diferentes; valor desconhecido nunca vira "ligada". */
+function ignicao(v) {
+  const t = String(v ?? '').replace(/<[^>]*(title|alt)=["']([^"']*)["'][^>]*>/gi, ' $2 ').replace(/<[^>]*>/g, ' ').trim().toUpperCase();
+  if (/DESLIG|\bOFF\b|^(0|N|NAO|NÃO|FALSE)$/.test(t)) return 'desligada';
+  if (/LIGAD|\bON\b|^(1|S|SIM|TRUE)$/.test(t)) return 'ligada';
+  return 'sem informação';
+}
+
+/* Relatório de chegada: quem chega com a antecedência pedida, com a ignição e o mais próximo de cada origem. */
+function relatorio(lista) {
+  const perto = new Map();
+  for (const x of lista) if (x.placa && x.km !== null && (!perto.has(x.cod) || x.km < perto.get(x.cod).km)) perto.set(x.cod, x);
+  return lista.filter(x => x.placa).map(x => {
+    const nivel = x.status === 'NA ORIGEM' ? 'ok' : x.status === 'CONFLITO' ? 'ruim' : x.folga === null ? 'cego'
+      : x.folga < 0 ? 'ruim' : x.folga < CFG.ANTECEDENCIA_MIN ? 'atencao' : 'ok';
+    const veredito = x.status === 'NA ORIGEM' ? 'Já está na origem' : x.status === 'CONFLITO' ? 'Conflito de placa: não atende as duas cargas'
+      : x.folga === null ? 'Sem previsão (' + x.status.toLowerCase() + ')' : x.folga < 0 ? 'NÃO chega a tempo'
+      : x.folga < CFG.ANTECEDENCIA_MIN ? 'Chega, mas com menos de 30 min de antecedência' : 'Chega com 30 min ou mais de antecedência';
+    return { x, nivel, veredito, maisPerto: perto.get(x.cod) === x };
+  }).sort((a, b) => ['ruim', 'atencao', 'cego', 'ok'].indexOf(a.nivel) - ['ruim', 'atencao', 'cego', 'ok'].indexOf(b.nivel) || (a.x.programada ?? 8e15) - (b.x.programada ?? 8e15));
+}
+
 /* rota(de, para) devolve {km, min, estimado} ou null enquanto não calculada */
 function avaliar(r, idx, origens, agora, rota) {
   const p = placa(r.cavalo), o = origens[limpo(r.cod_origem)] || null;
   const x = { id: r.id, lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem),
     data: r.data_carregamento || '', programada: dataBR(r.data_carregamento, r.eta_origem), hub: r.status || '',
-    origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '' };
+    origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '', ign: '' };
   const v = p ? idx.get(p) : null;
   if (v) {
     x.local = v[4] || '';
+    x.ign = ignicao(v[5]);
     x.sinal = dataBR(v[3]);
     if (x.sinal !== null) x.idade = Math.max(0, Math.round((agora - x.sinal) / 60000));
     if (Number(v[1]) && Number(v[2])) x.pos = { lat: Number(v[1]), lng: Number(v[2]) };

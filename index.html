@@ -82,6 +82,12 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
 [hidden]{display:none!important}
 @media(max-width:1100px){#kpis{grid-template-columns:repeat(3,1fr)}.tres{grid-template-columns:1fr}}
 @media(max-width:760px){header{height:auto;flex-wrap:wrap;gap:8px;padding:8px 12px}nav{height:40px;width:100%;order:3}.wrap{padding:12px}.menu{flex:1 1 45%}.menu{position:static}.pop{top:auto;left:12px!important;right:12px!important;width:auto}.pop.periodo{grid-template-columns:1fr;width:auto}#view-mapa{grid-template-columns:1fr;height:auto}#lista{max-height:240px}.area{height:60vh}}
+#nAlertas:not(:empty){background:#d03b3b;color:#fff;border-radius:9px;padding:0 6px;margin-left:4px;font-size:11px}
+.alerta{display:grid;gap:2px;padding:10px 16px;border-bottom:1px solid var(--linha);border-left:4px solid #9aa3a0}
+.alerta.ruim{border-left-color:#d03b3b}.alerta.atencao{border-left-color:#fab219}.alerta.ok{border-left-color:#0ca30c}.alerta span{color:var(--sub);font-size:13px}
+#toast{position:fixed;right:16px;bottom:16px;z-index:2000;height:auto;max-width:420px;padding:12px 16px;text-align:left;border-color:var(--marca);box-shadow:0 12px 32px rgba(17,24,39,.2)}
+.mot{height:auto;min-height:64px}.viagem{text-align:right;font-size:12px}.mot .viagem small{max-width:none}
+#view-mapa{grid-template-columns:460px minmax(0,1fr)}@media(max-width:760px){#view-mapa{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -92,6 +98,7 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
     <button data-v="geral" class="sel">Visão geral</button>
     <button data-v="mapa">Mapa ao vivo</button>
     <button data-v="cargas">Cargas</button>
+    <button data-v="alertas">Alertas <span id="nAlertas"></span></button>
   </nav>
   <span id="atualizado" aria-live="off">Aguardando dados</span>
   <button id="hub" class="fonte">Hubs</button>
@@ -127,6 +134,8 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
     </section>
   </div>
 
+  <div id="view-alertas" class="card" hidden><div id="alertas"></div></div>
+
   <div id="view-mapa" class="card" hidden>
     <div id="lista"></div>
     <div class="area">
@@ -145,11 +154,12 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
   </table></div>
 </div>
 </div>
+<button id="toast" hidden></button>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=15"></script>
-<script src="filtros.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="logic.js?v=16"></script>
+<script src="filtros.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
