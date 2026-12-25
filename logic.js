@@ -6,7 +6,8 @@ const ORDEM = ['CONFLITO', 'ATRASADO', 'EM RISCO', 'SEM SINAL', 'PLACA NÃO ENCO
 const GRUPOS = [
   { id: 'critico', nome: 'Atrasadas', icone: '▲', cor: '#d03b3b', st: ['CONFLITO', 'ATRASADO'] },
   { id: 'atencao', nome: 'Podem atrasar', icone: '◆', cor: '#fab219', st: ['EM RISCO'] },
-  { id: 'cego', nome: 'Sem localização', icone: '●', cor: '#ec835a', st: ['SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM PLACA', 'SEM ORIGEM'] },
+  { id: 'cego', nome: 'Sem localização', icone: '●', cor: '#ec835a', st: ['SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM ORIGEM'] },
+  { id: 'veiculo', nome: 'Sem veículo', icone: '■', cor: '#7c6bc4', st: ['SEM PLACA'] },
   { id: 'espera', nome: 'Aguardando dado', icone: '○', cor: '#9aa3a0', st: ['AGUARDANDO MMRISK', 'CALCULANDO', 'SEM HORÁRIO'] },
   { id: 'ok', nome: 'No prazo', icone: '✔', cor: '#0ca30c', st: ['NO PRAZO', 'NA ORIGEM'] }
 ];
@@ -18,11 +19,11 @@ function resumo(lista, agora) {
   const porGrupo = Object.fromEntries(GRUPOS.map(g => [g.id, lista.filter(x => g.st.includes(x.status)).length]));
   const comSinal = lista.filter(x => x.pos && x.idade !== null && x.idade <= CFG.SINAL_MAX_MIN).length;
   const acoes = Object.keys(ACOES).map(s => {
-    const l = lista.filter(x => x.status === s), prazos = l.map(x => x.programada).filter(t => t !== null);
-    return { status: s, acao: ACOES[s], n: l.length, horas: prazos.length ? Math.floor((Math.min(...prazos) - agora) / 3600000) : null };
+    const l = lista.filter(x => x.status === s), prazos = l.map(x => x.programada).filter(t => t !== null), futuros = prazos.filter(t => t >= agora);
+    return { status: s, acao: ACOES[s], n: l.length, vencidas: prazos.filter(t => t < agora).length, horas: futuros.length ? Math.floor((Math.min(...futuros) - agora) / 3600000) : null };
   }).filter(a => a.n).sort((a, b) => ORDEM.indexOf(a.status) - ORDEM.indexOf(b.status));
   return { total: lista.length, porGrupo, comSinal, cobertura: lista.length ? Math.round(comSinal / lista.length * 100) : 0,
-    semPlaca: lista.filter(x => !x.placa).length, proximas24: lista.filter(x => x.programada !== null && x.programada - agora < 864e5).length, acoes };
+    semPlaca: lista.filter(x => !x.placa).length, proximas24: lista.filter(x => x.programada !== null && x.programada >= agora && x.programada - agora < 864e5).length, acoes };
 }
 
 const placa = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');

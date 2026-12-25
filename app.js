@@ -80,9 +80,9 @@ function desenhar() {
   const pct = n => r.total ? Math.round(n / r.total * 100) + '% das cargas' : '—';
   pintar('#kpis', cartao('', 'Cargas abertas', r.total, r.proximas24 + ' coletam em 24 h') +
     cartao('', 'Com localização', r.cobertura + '%', r.comSinal + ' de ' + r.total + ' com posição', '', true) +
-    ['critico', 'atencao', 'cego', 'ok'].map(id => GRUPOS.find(g => g.id === id)).map(g => cartao(g.id, g.nome, r.porGrupo[g.id], pct(r.porGrupo[g.id]), g.cor)).join(''));
+    ['critico', 'atencao', 'cego', 'veiculo', 'ok'].map(id => GRUPOS.find(g => g.id === id)).map(g => cartao(g.id, g.nome, r.porGrupo[g.id], pct(r.porGrupo[g.id]), g.cor)).join(''));
 
-  pintar('#acoes', r.acoes.map(a => `<button class="acao" data-s="${a.status}">${ponto(corDe(a.status))}<span>${a.acao}</span><b>${a.n}</b><small>${a.horas === null ? '' : a.horas < 0 ? 'vencida' : 'em ' + a.horas + ' h'}</small></button>`).join('') ||
+  pintar('#acoes', r.acoes.map(a => `<button class="acao" data-s="${a.status}">${ponto(corDe(a.status))}<span>${a.acao}</span><b>${a.n}</b><small>${a.vencidas ? a.vencidas + (a.vencidas > 1 ? ' vencidas' : ' vencida') : a.horas === null ? '' : 'em ' + a.horas + ' h'}</small></button>`).join('') ||
     '<p class="corpo">Nenhuma ação pendente.</p>');
 
   if (aba === 'geral') {
