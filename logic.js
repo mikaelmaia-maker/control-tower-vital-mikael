@@ -83,6 +83,40 @@ function relatorio(lista) {
 /* Carros a caminho da coleta, do que chega primeiro ao último. */
 const aChegar = lista => lista.filter(x => x.km > 0 && x.chegada !== null).sort((a, b) => a.chegada - b.chegada);
 
+/* Motorista (ou placa) ainda em viagem com coleta marcada: a viagem atual termina a tempo de chegar na próxima? */
+function conflitosViagem(lista, viagens, origens, idx, agora) {
+  const horas = (a, b) => reta(a, b) * 1.3 / CFG.VEL_MEDIA_KMH * 3600000;
+  const ocupadas = (viagens || []).map(v => {
+    const saida = dataBR(v.data_carregamento, v.eta_origem || '00:00:00');
+    let fim = v.dt_eta_destino && v.eta_destino ? dataBR(String(v.dt_eta_destino).slice(0, 10), v.eta_destino) : null;
+    if (fim === null && v.eta_destino && saida !== null) { fim = dataBR(v.data_carregamento, v.eta_destino); if (fim !== null && fim <= saida) fim += 864e5; }
+    const cod = limpo(v.cod_destino), destino = origens[cod] || origens[cod.replace(/-EX$/, '')] || null;
+    const p = placa(v.cavalo), pos = idx.get(p);
+    if (fim !== null) {
+      /* quem está rodando não termina antes do tempo de estrada que ainda falta, nem no passado */
+      const estrada = /VIAGEM/i.test(v.status) && destino && pos && Number(pos[1]) && agora - dataBR(pos[3]) <= CFG.SINAL_MAX_MIN * 60000 ? horas({ lat: Number(pos[1]), lng: Number(pos[2]) }, destino) : 0;
+      fim = Math.max(fim, agora + estrada);
+    }
+    return { id: v.id, lt: v.spx_lt || '', status: v.status, placa: p, motorista: nome(v.motorista), cod, cidade: limpo(v.cidade_destino), destino, fim };
+  });
+  const saida = [];
+  for (const x of lista) {
+    if (x.programada === null || x.programada < agora - 864e5 || x.status === 'NA ORIGEM') continue;
+    let pior = null;
+    for (const v of ocupadas) {
+      const mesmaPlaca = x.placa && x.placa === v.placa, mesmoMot = x.motorista && x.motorista === v.motorista;
+      if (v.id === x.id || (!mesmaPlaca && !mesmoMot)) continue;
+      const desloca = v.cod === x.cod || (v.cidade && v.cidade === x.cidade) ? 0 : v.destino && x.origem ? horas(v.destino, x.origem) : null;
+      const folga = v.fim === null ? null : Math.round((x.programada - v.fim - (desloca || 0)) / 60000);
+      const nivel = folga === null ? 'cego' : folga < 0 ? 'ruim' : desloca === null ? 'cego' : folga < CFG.ANTECEDENCIA_MIN ? 'atencao' : null;
+      const peso = { ruim: 3, cego: 2, atencao: 1 }[nivel] || 0;
+      if (peso && (!pior || peso > pior.peso)) pior = { x, v, nivel, folga, peso, quem: mesmaPlaca && mesmoMot ? 'motorista e placa' : mesmaPlaca ? 'placa' : 'motorista' };
+    }
+    if (pior) saida.push(pior);
+  }
+  return saida.sort((a, b) => b.peso - a.peso || a.x.programada - b.x.programada);
+}
+
 /* rota(de, para) devolve {km, min, estimado} ou null enquanto não calculada */
 function avaliar(r, idx, origens, agora, rota) {
   const p = placa(r.cavalo), o = origens[limpo(r.cod_origem)] || null;

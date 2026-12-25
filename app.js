@@ -196,6 +196,11 @@ function focar(id) {
 }
 /* ---- alertas a cada 15 minutos, mostrados aqui e dentro do Hubs ---- */
 const INTERVALO_ALERTA = 15 * 60000;
+let viagens = [];
+const linhaViagem = ({ x, v, nivel, folga, quem }) => ({ nivel,
+  titulo: (nivel === 'ruim' ? 'CONFLITO: ainda em viagem' : nivel === 'atencao' ? 'Risco: viagem termina em cima da coleta' : 'Em viagem, não dá para confirmar') + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + (x.placa || 'sem placa'),
+  texto: 'Viagem ' + v.lt + ' (' + v.status.toLowerCase() + ') até ' + (v.cidade || v.cod) + ', término previsto ' + hora(v.fim) + ' · coleta ' + x.lt + ' em ' + x.cod + ' às ' + hora(x.programada) +
+    (folga === null ? ' · sem horário de término' : folga < 0 ? ' · atraso estimado ' + dur(-folga) : ' · folga ' + dur(folga)) + ' · mesmo(a) ' + quem });
 let boletim = null, hubJanela = null;
 function emitirAlerta(forcar) {
   const agora = Date.now(), fresco = t => t && agora - t < 180000;
@@ -206,13 +211,14 @@ function emitirAlerta(forcar) {
   if (parado && !boletim && (!mmEm && performance.now() < 90000)) return;
   const itens = parado ? [] : relatorio(lista);
   const n = v => itens.filter(i => i.nivel === v).length;
+  const emViagem = parado ? [] : conflitosViagem(lista, viagens, origens, veiculos, agora);
   const linhas = parado
     ? [{ nivel: 'ruim', titulo: 'Sem previsão: ' + (!fresco(mmEm) ? 'MMRisk' : 'Hubs') + ' desatualizado', texto: 'Entre no sistema e clique no favorito KMS Coletor para voltar a atualizar.' }]
-    : itens.map(({ x, nivel, veredito, maisPerto }) => ({ nivel,
+    : emViagem.map(linhaViagem).concat(itens.map(({ x, nivel, veredito, maisPerto }) => ({ nivel,
       titulo: veredito + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + x.placa + (maisPerto ? ' · mais próximo de ' + x.cod : ''),
-      texto: x.cod + ' · LT ' + x.lt + ' · prazo ' + hora(x.programada) + ' · ' + viagem(x) + ' · ignição ' + (x.ign || 'sem informação') }));
-  boletim = { em: agora, parado, linhas, graves: parado ? 1 : n('ruim') + n('atencao'),
-    titulo: 'Relatório das ' + relogio(agora) + (parado ? '' : ': ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
+      texto: x.cod + ' · LT ' + x.lt + ' · prazo ' + hora(x.programada) + ' · ' + viagem(x) + ' · ignição ' + (x.ign || 'sem informação') })));
+  boletim = { em: agora, parado, linhas, graves: parado ? 1 : n('ruim') + n('atencao') + emViagem.length,
+    titulo: 'Relatório das ' + relogio(agora) + (parado ? '' : ': ' + emViagem.length + ' afetadas por viagem em andamento, ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
   $('#nAlertas').textContent = boletim.graves || '';
   $('#toast').textContent = boletim.titulo;
   $('#toast').hidden = false;
@@ -236,6 +242,7 @@ addEventListener('message', evento => {
   const e = lerMensagem(evento);
   if (e.origin === HUB && e.data?.tipo === 'cargas') {
     cargas = e.data.cargas.filter(monitorar);
+    viagens = e.data.viagens || [];
     hubEm = e.data.em || Date.now();
     hubJanela = e.source;
     desenhar();
