@@ -227,7 +227,13 @@ const conferirAlerta = () => emitirAlerta(boletim?.parado && Date.now() - hubEm 
 
 /* ---- coletores: o painel só aceita mensagens vindas do Hubs e do MMRisk ---- */
 const abas = {};
-addEventListener('message', e => {
+/* Mensagens chegam direto das abas (favorito) ou pela extensão, repassadas na própria página. */
+function lerMensagem(e) {
+  if (e.origin !== location.origin || e.source !== window || e.data?.ct !== 'entra') return e;
+  return { origin: e.data.de === 'hub' ? HUB : MM, data: e.data.dado, source: { closed: false, postMessage: m => window.postMessage({ ct: 'sai', dado: m }, location.origin) } };
+}
+addEventListener('message', evento => {
+  const e = lerMensagem(evento);
   if (e.origin === HUB && e.data?.tipo === 'cargas') {
     cargas = e.data.cargas.filter(monitorar);
     hubEm = e.data.em || Date.now();
