@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Control Tower Vital - Mikael</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--linha:#e1e6e3;--txt:#14201b;--sub:#5d6b65;--marca:#123c2e}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,sans-serif}
+header{background:var(--marca);color:#fff;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 20px}
+header h1{font-size:18px;margin-right:auto}
+.pill{padding:4px 12px;border-radius:99px;font-size:12px;background:#ffffff1f}
+.pill.ok::before{content:"● ";color:#4ade80}.pill.ruim::before{content:"● ";color:#ff8a7a}
+.wrap{max-width:1600px;margin:auto;padding:16px 20px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:14px 16px;min-width:0}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--sub);margin-bottom:10px}
+input,select,button{font:inherit;color:var(--txt);background:var(--card);border:1px solid var(--linha);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}
+#filtros{display:flex;gap:8px;flex-wrap:wrap}#busca{flex:1;min-width:220px}
+#kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{text-align:left;padding:14px 16px;border-radius:12px;border-top:4px solid var(--c,var(--marca))}
+.kpi span{display:block;font-size:12px;color:var(--sub)}.kpi b{display:block;font-size:32px;line-height:1.2}.kpi em{font-style:normal;font-size:12px;color:var(--sub)}
+.kpi.sel{outline:2px solid var(--marca)}
+.duas{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px}
+.acao{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:8px;border-left:5px solid var(--c)}
+.acao b{font-size:22px}.acao small,td small{color:var(--sub);display:block;font-size:12px}
+#mapa{height:100%;min-height:360px;border-radius:12px;border:1px solid var(--linha)}
+.barra{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center;margin-bottom:6px;font-size:12px}
+.pilha{display:flex;gap:2px;height:16px}.pilha i{display:block;background:var(--c);border-radius:0 4px 4px 0}
+.colunas{display:flex;align-items:flex-end;gap:2px;height:150px;border-bottom:1px solid var(--linha)}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:11px}
+.col i{display:block;width:70%;max-width:26px;background:#2a78d6;border-radius:4px 4px 0 0}
+.eixo{display:flex;gap:2px;font-size:10px;color:var(--sub)}.eixo span{flex:1;text-align:center}
+.legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:8px;color:var(--sub)}.legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:5px}
+#tabela{overflow:auto;max-height:70vh;padding:0}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th{position:sticky;top:0;background:#eef2f0;font-size:11px;color:var(--sub);text-align:left}
+th,td{padding:10px 12px;border-bottom:1px solid var(--linha);vertical-align:top}
+td small{white-space:normal;max-width:300px}
+tr[data-id]{cursor:pointer}tr[data-id]:hover,tr.sel{background:#eaf3ee}
+.st{display:inline-block;padding:3px 9px;border-radius:6px;font-weight:700;font-size:11px;border:1px solid var(--c);border-left-width:6px}
+#login{max-width:340px;margin:12vh auto;display:grid;gap:10px}
+.erro{color:#d03b3b}
+[hidden]{display:none!important}
+@media(max-width:1000px){.duas{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<form id="login" class="card" hidden>
+  <h1>Control Tower Vital - Mikael</h1>
+  <p>Entre com o mesmo acesso do Vital Ops Hub.</p>
+  <input id="email" type="email" placeholder="E-mail" autocomplete="username" required>
+  <input id="senha" type="password" placeholder="Senha" autocomplete="current-password" required>
+  <button>Entrar</button>
+  <p id="erro" class="erro" hidden></p>
+</form>
+<div id="app" hidden>
+<header>
+  <h1>Control Tower Vital - Mikael</h1>
+  <span id="hub" class="pill">Hubs: carregando</span>
+  <span id="mm" class="pill ruim">MMRisk: sem coletor</span>
+  <button id="sair">Sair</button>
+</header>
+<div class="wrap">
+  <div id="filtros">
+    <input id="busca" placeholder="Buscar LT, placa, motorista, origem ou local">
+    <select id="data"></select>
+    <select id="cod"></select>
+    <button id="limpar">Limpar filtros</button>
+    <button id="exportar">Exportar CSV</button>
+  </div>
+  <section id="kpis"></section>
+  <section class="duas">
+    <div class="card"><h2>Ações prioritárias</h2><div id="acoes"></div></div>
+    <div id="mapa"></div>
+  </section>
+  <section class="duas">
+    <div class="card"><h2>Situação por origem</h2><div id="porOrigem"></div><div id="legenda" class="legenda"></div></div>
+    <div class="card"><h2>Coletas por hora programada</h2><div id="porHora" class="colunas"></div><div id="eixo" class="eixo"></div></div>
+  </section>
+  <div id="tabela" class="card"><table>
+    <thead><tr><th>SITUAÇÃO</th><th>PLACA / LT</th><th>ORIGEM / COLETA</th><th>DISTÂNCIA</th><th>CHEGADA / FOLGA</th><th>ÚLTIMA POSIÇÃO</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://vital-ops-hub.vercel.app/config.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+/* Regras do painel. Funções puras: sem tela e sem rede. */
+const CFG = { SINAL_MAX_MIN: 60, FOLGA_RISCO_MIN: 60, FATOR_CARRETA: 1.25, RAIO_ORIGEM_KM: 0.5, VEL_MEDIA_KMH: 55 };
+const ORDEM = ['CONFLITO', 'ATRASADO', 'EM RISCO', 'SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM PLACA', 'SEM ORIGEM', 'AGUARDANDO MMRISK', 'CALCULANDO', 'SEM HORÁRIO', 'NO PRAZO', 'NA ORIGEM'];
+
+/* Visão gerencial: cinco grupos e a ação que cada situação pede. */
+const GRUPOS = [
+  { id: 'critico', nome: 'Crítico', icone: '▲', cor: '#d03b3b', st: ['CONFLITO', 'ATRASADO'] },
+  { id: 'atencao', nome: 'Em risco', icone: '◆', cor: '#fab219', st: ['EM RISCO'] },
+  { id: 'cego', nome: 'Sem visibilidade', icone: '●', cor: '#ec835a', st: ['SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM PLACA', 'SEM ORIGEM'] },
+  { id: 'espera', nome: 'Aguardando dado', icone: '○', cor: '#9aa3a0', st: ['AGUARDANDO MMRISK', 'CALCULANDO', 'SEM HORÁRIO'] },
+  { id: 'ok', nome: 'Sob controle', icone: '✔', cor: '#0ca30c', st: ['NO PRAZO', 'NA ORIGEM'] }
+];
+const grupoDe = s => GRUPOS.find(g => g.st.includes(s));
+const ACOES = { 'CONFLITO': 'Trocar o veículo de uma das cargas', 'ATRASADO': 'Acionar motorista e avisar o cliente', 'EM RISCO': 'Confirmar saída do motorista',
+  'SEM PLACA': 'Alocar veículo', 'SEM SINAL': 'Cobrar sinal do rastreador', 'PLACA NÃO ENCONTRADA': 'Conferir placa no MMRisk', 'SEM ORIGEM': 'Cadastrar coordenada da origem' };
+
+function resumo(lista, agora) {
+  const porGrupo = Object.fromEntries(GRUPOS.map(g => [g.id, lista.filter(x => g.st.includes(x.status)).length]));
+  const comSinal = lista.filter(x => x.pos && x.idade !== null && x.idade <= CFG.SINAL_MAX_MIN).length;
+  const acoes = Object.keys(ACOES).map(s => {
+    const l = lista.filter(x => x.status === s), prazos = l.map(x => x.programada).filter(t => t !== null);
+    return { status: s, acao: ACOES[s], n: l.length, horas: prazos.length ? Math.floor((Math.min(...prazos) - agora) / 3600000) : null };
+  }).filter(a => a.n).sort((a, b) => ORDEM.indexOf(a.status) - ORDEM.indexOf(b.status));
+  return { total: lista.length, porGrupo, comSinal, cobertura: lista.length ? Math.round(comSinal / lista.length * 100) : 0,
+    semPlaca: lista.filter(x => !x.placa).length, proximas24: lista.filter(x => x.programada !== null && x.programada - agora < 864e5).length, acoes };
+}
+
+const placa = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+function dataBR(data, hora) {
+  if (!data) return null;
+  const s = hora ? data + 'T' + hora : String(data);
+  if (!s.includes('T')) return null;
+  const t = Date.parse(s.slice(0, 19) + '-03:00');
+  return Number.isNaN(t) ? null : t;
+}
+
+const monitorar = r => !r.arquivada && !r.dt_coleta_real && !/CANCEL|FINALIZ|VIAGEM|DESCARG|NO SHOW|INFRUT/i.test(r.status || '');
+
+function reta(a, b) {
+  const g = x => x * Math.PI / 180;
+  const h = Math.sin(g(b.lat - a.lat) / 2) ** 2 + Math.cos(g(a.lat)) * Math.cos(g(b.lat)) * Math.sin(g(b.lng - a.lng) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/* veiculos: [placa, lat, lng, horarioDoSinal, descricao] */
+function indexar(veiculos) {
+  const m = new Map();
+  for (const v of veiculos || []) {
+    const k = placa(v[0]), atual = m.get(k);
+    if (k && (!atual || String(v[3]) > String(atual[3]))) m.set(k, v);
+  }
+  return m;
+}
+
+/* rota(de, para) devolve {km, min, estimado} ou null enquanto não calculada */
+function avaliar(r, idx, origens, agora, rota) {
+  const p = placa(r.cavalo), o = origens[String(r.cod_origem || '').toUpperCase()] || null;
+  const x = { id: r.id, lt: r.spx_lt || '', placa: p, motorista: r.motorista || '', cod: r.cod_origem || '', uf: r.uf_origem || '',
+    data: r.data_carregamento || '', programada: dataBR(r.data_carregamento, r.eta_origem), hub: r.status || '',
+    origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '' };
+  const v = p ? idx.get(p) : null;
+  if (v) {
+    x.local = v[4] || '';
+    x.sinal = dataBR(v[3]);
+    if (x.sinal !== null) x.idade = Math.max(0, Math.round((agora - x.sinal) / 60000));
+    if (Number(v[1]) && Number(v[2])) x.pos = { lat: Number(v[1]), lng: Number(v[2]) };
+  }
+  const fim = s => (x.status = s, x);
+  if (/CHEGADA NA COLETA|AGUARDANDO CARREG|COLETANDO/i.test(x.hub)) return fim('NA ORIGEM');
+  if (!p) return fim('SEM PLACA');
+  if (!idx.size) return fim('AGUARDANDO MMRISK');
+  if (!v) return fim('PLACA NÃO ENCONTRADA');
+  if (!x.pos || x.idade === null || x.idade > CFG.SINAL_MAX_MIN) return fim('SEM SINAL');
+  if (!o) return fim('SEM ORIGEM');
+  if (reta(x.pos, o) <= CFG.RAIO_ORIGEM_KM) { x.km = 0; x.min = 0; return fim('NA ORIGEM'); }
+  const rt = rota(x.pos, o);
+  if (!rt) return fim('CALCULANDO');
+  x.km = rt.km; x.estimado = !!rt.estimado;
+  x.min = Math.round(rt.min * CFG.FATOR_CARRETA);
+  x.chegada = agora + x.min * 60000;
+  if (x.programada === null) return fim('SEM HORÁRIO');
+  x.folga = Math.round((x.programada - x.chegada) / 60000);
+  return fim(x.folga < 0 ? 'ATRASADO' : x.folga < CFG.FOLGA_RISCO_MIN ? 'EM RISCO' : 'NO PRAZO');
+}
+
+/* Mesma placa em duas origens sem tempo de estrada entre elas. */
+function conflitos(lista) {
+  const porPlaca = new Map();
+  for (const x of lista) if (x.placa && x.origem && x.programada !== null)
+    porPlaca.set(x.placa, [...(porPlaca.get(x.placa) || []), x]);
+  for (const cargas of porPlaca.values()) {
+    cargas.sort((a, b) => a.programada - b.programada);
+    for (let i = 1; i < cargas.length; i++) {
+      const a = cargas[i - 1], b = cargas[i];
+      const km = reta(a.origem, b.origem), horas = (b.programada - a.programada) / 3600000;
+      if (km > 5 && km / CFG.VEL_MEDIA_KMH > horas) for (const [y, outro] of [[a, b], [b, a]]) {
+        y.status = 'CONFLITO';
+        y.obs.push('Mesma placa em ' + outro.cod + ' (' + outro.lt + '), a ' + Math.round(km) + ' km em linha reta, com ' + Math.round(horas) + ' h de diferença');
+      }
+    }
+  }
+  return lista;
+}
+
+const ordenar = l => l.sort((a, b) => ORDEM.indexOf(a.status) - ORDEM.indexOf(b.status) || (a.programada ?? 8e15) - (b.programada ?? 8e15));
+
+function filtrar(lista, f) {
+  const q = (f.busca || '').trim().toUpperCase();
+  return lista.filter(x => (!f.status || x.status === f.status) && (!f.data || x.data === f.data) && (!f.cod || x.cod === f.cod) &&
+    (!q || [x.lt, x.placa, x.motorista, x.cod, x.local].join(' ').toUpperCase().includes(q)));
+}
