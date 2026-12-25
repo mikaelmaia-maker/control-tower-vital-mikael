@@ -45,6 +45,16 @@ function tabela() {
 }
 const nomeArquivo = () => 'control-tower-' + hojeBR();
 
+/* PDF pela impressão do navegador ("Salvar como PDF"): sem biblioteca. Respeita os filtros da tela. */
+function resumoPdf() {
+  const l = aChegar(visiveis);
+  $('#impressao').innerHTML = `<h1>Carros a caminho da coleta</h1><p>Vital Transporte · gerado em ${hora(Date.now())} · posição do MMRisk de ${mmEm ? hora(mmEm) : '—'} · ${l.length} carro(s)</p>
+    <table><thead><tr><th>Motorista</th><th>Placa</th><th>Local de carregamento</th><th>Faltam</th><th>Previsão</th><th>Prazo</th></tr></thead><tbody>` +
+    (l.map(x => `<tr><td>${esc(x.motorista || 'Sem motorista')}</td><td>${esc(x.placa)}</td><td>${esc(x.cod)}${x.cidade ? ' · ' + esc(x.cidade) + '/' + esc(x.uf) : ''}</td><td>${kmTxt(x)}</td><td>${hora(x.chegada)}</td><td>${hora(x.programada)}</td></tr>`).join('') ||
+      '<tr><td colspan="6">Nenhum carro a caminho com previsão.</td></tr>') + '</tbody></table>';
+  window.print();
+}
+
 function carregar(src) {
   return new Promise((ok, erro) => {
     const s = document.createElement('script');
@@ -120,6 +130,7 @@ function iniciarFiltros() {
     $('#exportar').open = false;
     if (b.dataset.x === 'xlsx') baixarXlsx().catch(() => alert('Não foi possível gerar o XLSX. Verifique a internet ou use CSV.'));
     if (b.dataset.x === 'csv') baixarCsv();
+    if (b.dataset.x === 'pdf') resumoPdf();
     if (b.dataset.x === 'sheets') enviarSheets();
     if (b.dataset.x === 'cfg') { $('#cfgUrl').value = urlScript; $('#cfg').showModal(); }
   };

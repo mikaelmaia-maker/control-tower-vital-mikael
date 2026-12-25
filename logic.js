@@ -80,10 +80,13 @@ function relatorio(lista) {
   }).sort((a, b) => ['ruim', 'atencao', 'cego', 'ok'].indexOf(a.nivel) - ['ruim', 'atencao', 'cego', 'ok'].indexOf(b.nivel) || (a.x.programada ?? 8e15) - (b.x.programada ?? 8e15));
 }
 
+/* Carros a caminho da coleta, do que chega primeiro ao último. */
+const aChegar = lista => lista.filter(x => x.km > 0 && x.chegada !== null).sort((a, b) => a.chegada - b.chegada);
+
 /* rota(de, para) devolve {km, min, estimado} ou null enquanto não calculada */
 function avaliar(r, idx, origens, agora, rota) {
   const p = placa(r.cavalo), o = origens[limpo(r.cod_origem)] || null;
-  const x = { id: r.id, lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem),
+  const x = { id: r.id, lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem), cidade: limpo(r.cidade_origem),
     data: r.data_carregamento || '', programada: dataBR(r.data_carregamento, r.eta_origem), hub: r.status || '',
     origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '', ign: '' };
   const v = p ? idx.get(p) : null;
