@@ -6,7 +6,7 @@ let calendario, atalho = '', urlScript = '';
 const texto = (k, v) => k === 'sit' ? nomeSt(v) : v;
 
 function rotulos() {
-  $('#fData summary').textContent = 'Período: ' + (atalho ? PERIODOS[atalho] : filtro.de ? (filtro.de === filtro.ate ? br(filtro.de) : br(filtro.de) + ' a ' + br(filtro.ate)) : 'todo');
+  $('#fData summary').textContent = 'Período: ' + (atalho ? PERIODOS[atalho] : filtro.de ? (filtro.de === filtro.ate ? br(filtro.de) : br(filtro.de).slice(0, 5) + ' a ' + br(filtro.ate).slice(0, 5)) : 'todo');
   for (const [k, [nome]] of Object.entries(LISTAS)) {
     const v = filtro[k] || [], el = $('#f-' + k);
     el.querySelector('summary').textContent = nome + (v.length === 1 ? ': ' + texto(k, v[0]) : v.length ? ' (' + v.length + ')' : '');
@@ -27,6 +27,7 @@ function itens(k) {
 
 function aplicarPeriodo(de, ate, nome) {
   filtro.de = de; filtro.ate = ate; atalho = nome;
+  $('#fData').open = false;
   rotulos(); desenhar();
 }
 

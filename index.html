@@ -50,10 +50,11 @@ h2{font-size:14px;font-weight:600;padding:12px 16px;border-bottom:1px solid var(
 .acao b{text-align:right;font-size:15px}.acao small{text-align:right;color:var(--sub)}
 .barra{display:grid;grid-template-columns:100px 1fr 24px;gap:8px;align-items:center;height:26px}
 .pilha{display:flex;gap:2px;height:10px}.pilha i{background:var(--c);border-radius:2px}
-.colunas{display:flex;align-items:flex-end;gap:2px;height:150px;border-bottom:1px solid var(--linha)}
-.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px}
-.col i{width:70%;max-width:18px;background:#2a78d6;border-radius:3px 3px 0 0}
-.eixo{display:flex;gap:2px;font-size:10px;color:var(--sub)}.eixo span{flex:1;text-align:center}
+#graf{display:flex;gap:6px;min-height:176px}#graf p{color:var(--sub)}
+.col{flex:1;min-width:0;height:auto;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:0;font-weight:400;font-size:11px}
+.col:hover{background:#f3f6f5}.col b{font-size:12px;height:18px}.col small{color:var(--sub);font-size:10px;white-space:nowrap}
+.area-col{width:100%;height:110px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--linha)}
+.area-col>span{width:60%;max-width:28px;display:flex;flex-direction:column-reverse;gap:2px}.area-col i{background:var(--c);border-radius:2px;min-height:2px}
 .legenda{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;margin-top:10px;color:var(--sub)}.legenda span{display:flex;align-items:center;gap:5px}
 #view-mapa{display:grid;grid-template-columns:320px minmax(0,1fr);height:calc(100vh - 190px);min-height:400px;overflow:hidden}
 #lista{overflow:auto;border-right:1px solid var(--linha)}
@@ -76,7 +77,7 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#f3f6f5}
 #marca{border-color:var(--marca);background:#eef4f1;color:var(--marca)}
 th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .st{font-weight:500}
-@media(min-width:1200px){#filtros{flex-wrap:nowrap}#busca{min-width:0}.menu summary{max-width:170px}#filtros>button{white-space:nowrap}}
+@media(min-width:1200px){#filtros{flex-wrap:nowrap}#busca{min-width:0}.menu summary{max-width:190px}#filtros>button{white-space:nowrap}}
 [hidden]{display:none!important}
 @media(max-width:1100px){#kpis{grid-template-columns:repeat(3,1fr)}.tres{grid-template-columns:1fr}}
 @media(max-width:760px){header{height:auto;flex-wrap:wrap;gap:8px;padding:8px 12px}nav{height:40px;width:100%;order:3}.wrap{padding:12px}.menu{flex:1 1 45%}.menu{position:static}.pop{top:auto;left:12px!important;right:12px!important;width:auto}.pop.periodo{grid-template-columns:1fr;width:auto}#view-mapa{grid-template-columns:1fr;height:auto}#lista{max-height:240px}.area{height:60vh}}
@@ -121,7 +122,7 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
     <section class="tres">
       <div class="card"><h2>O que fazer agora</h2><div id="acoes"></div></div>
       <div class="card"><h2>Cargas por origem</h2><div class="corpo"><div id="porOrigem"></div><div id="legenda" class="legenda"></div></div></div>
-      <div class="card"><h2>Coletas por horário</h2><div class="corpo"><div id="porHora" class="colunas"></div><div id="eixo" class="eixo"></div></div></div>
+      <div class="card"><h2 id="tGraf">Coletas por dia</h2><div class="corpo"><div id="graf"></div></div></div>
     </section>
   </div>
 
@@ -146,8 +147,8 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=11"></script>
-<script src="filtros.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="logic.js?v=12"></script>
+<script src="filtros.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

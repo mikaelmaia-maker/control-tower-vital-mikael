@@ -93,12 +93,7 @@ function desenhar() {
     `</div><b>${l.length}</b></div>`).join(''));
   pintar('#legenda', GRUPOS.map(g => `<span>${ponto(g.cor)}${g.nome}</span>`).join(''));
 
-  const horas = Array(24).fill(0);
-  base.forEach(x => { if (x.programada !== null) horas[Number(new Date(x.programada).toLocaleString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }))]++; });
-  const pico = Math.max(1, ...horas);
-  pintar('#porHora', horas.map((n, h) => `<div class="col" title="${h}h: ${n} coleta(s)">${n || ''}<i style="height:${n / pico * 85}%"></i></div>`).join(''));
-  pintar('#eixo', horas.map((_, h) => `<span>${h}</span>`).join(''));
-
+  grafico(base);
   }
   if (aba === 'mapa') pintar('#lista', vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span>${x.km === null ? '' : x.km.toLocaleString('pt-BR') + ' km'}</span></button>`).join('') ||
     '<p class="corpo">Nenhuma carga para os filtros.</p>');
@@ -155,6 +150,21 @@ function desenharMapa(vis) {
   for (const [k, m] of marcas) if (!m.viva) { camada.removeLayer(m.camada); marcas.delete(k); }
   if (!enquadrado && pontos.length) { mapa.fitBounds(L.latLngBounds(pontos), { padding: [40, 40], maxZoom: 12 }); enquadrado = true; }
 }
+/* Colunas empilhadas pela situação: por dia; com um único dia filtrado, por faixa de 3 horas. */
+function grafico(base) {
+  const umDia = filtro.de && filtro.de === filtro.ate;
+  const horaDe = x => Number(new Date(x.programada).toLocaleString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }));
+  const semana = d => new Date(d + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
+  const grupos = umDia
+    ? Array.from({ length: 8 }, (_, i) => ({ d: '', nome: String(i * 3).padStart(2, '0') + 'h', sub: 'às ' + String(i * 3 + 3).padStart(2, '0') + 'h', l: base.filter(x => x.programada !== null && Math.floor(horaDe(x) / 3) === i) }))
+    : [...new Set(base.map(x => x.data).filter(Boolean))].sort().slice(-14).map(d => ({ d, nome: d.slice(8) + '/' + d.slice(5, 7), sub: semana(d), l: base.filter(x => x.data === d) }));
+  const pico = Math.max(1, ...grupos.map(g => g.l.length));
+  $('#tGraf').textContent = umDia ? 'Coletas do dia por horário' : 'Coletas por dia';
+  pintar('#graf', !base.length ? '<p>Sem coletas para mostrar.</p>' : grupos.map(c => `<button class="col" data-d="${c.d}" ${c.d ? 'title="Ver este dia"' : ''}>
+    <b>${c.l.length || ''}</b><span class="area-col"><span style="height:${c.l.length / pico * 100}%">${GRUPOS.map(g => { const n = c.l.filter(x => g.st.includes(x.status)).length; return n ? `<i style="flex:${n};--c:${g.cor}" title="${g.nome}: ${n}"></i>` : ''; }).join('')}</span></span>
+    <span>${c.nome}</span><small>${c.sub}</small></button>`).join(''));
+}
+
 function mostrar(v) {
   aba = v;
   for (const b of $('#abas').children) b.classList.toggle('sel', b.dataset.v === v);
@@ -211,6 +221,7 @@ function iniciar() {
   $('#bNomes').onclick = e => { nomes = !nomes; e.target.classList.toggle('on', nomes); desenhar(); };
   $('#bRastro').onclick = e => { rastros = !rastros; e.target.classList.toggle('on', rastros); desenhar(); };
   $('#bTodos').onclick = () => { sel = null; enquadrado = false; desenhar(); };
+  $('#graf').onclick = e => { const d = e.target.closest('button')?.dataset.d; if (d) { calendario?.setDate([d, d], false); aplicarPeriodo(d, d, ''); } };
   $('#marca').onclick = () => { filtro.status = ''; filtro.grupo = ''; desenhar(); };
   $('#hub').onclick = () => conectar('hub', HUB + '/#torre');
   $('#mm').onclick = () => conectar('mm', MM + '/GridPrincipal/Index');
