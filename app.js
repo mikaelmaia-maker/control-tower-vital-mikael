@@ -105,7 +105,7 @@ function desenhar() {
 
   grafico(base);
   }
-  if (aba === 'alertas') pintar('#alertas', boletim ? '<p class="corpo">' + esc(boletim.titulo) + '</p>' + boletim.linhas.map(l => ``<div class="alerta ${l.nivel}"><b>${esc(l.titulo)}</b><span>${esc(l.texto)}</span></div>``).join('') : '<p class="corpo">O primeiro relatório sai assim que o Hubs e o MMRisk estiverem atualizados.</p>');
+  if (aba === 'alertas') pintar('#alertas', boletim ? '<p class="corpo">' + esc(boletim.titulo) + '</p>' + boletim.linhas.map(l => `<div class="alerta ${l.nivel}"><b>${esc(l.titulo)}</b><span>${esc(l.texto)}</span></div>`).join('') : '<p class="corpo">O primeiro relatório sai assim que o Hubs e o MMRisk estiverem atualizados.</p>');
   if (aba === 'mapa') pintar('#lista', vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem">${viagem(x)}<small>Prazo ${hora(x.programada)} · ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
     '<p class="corpo">Nenhuma carga para os filtros.</p>');
 
