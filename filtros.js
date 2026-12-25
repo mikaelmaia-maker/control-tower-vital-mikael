@@ -94,7 +94,7 @@ function iniciarFiltros() {
   $('#atalhos').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     const [de, ate] = periodo(b.dataset.p, hojeBR());
-    if (de) calendario.setDate([de, ate], false); else calendario.clear(false);
+    if (de) calendario?.setDate([de, ate], false); else calendario?.clear(false);
     aplicarPeriodo(de, ate, b.dataset.p);
     $('#fData').open = false;
   };

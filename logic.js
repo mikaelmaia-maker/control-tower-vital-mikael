@@ -4,7 +4,7 @@ const ORDEM = ['CONFLITO', 'ATRASADO', 'EM RISCO', 'SEM SINAL', 'PLACA NÃO ENCO
 
 /* Visão gerencial: cinco grupos e a ação que cada situação pede. */
 const GRUPOS = [
-  { id: 'critico', nome: 'Atrasadas', icone: '▲', cor: '#d03b3b', st: ['CONFLITO', 'ATRASADO'] },
+  { id: 'critico', nome: 'Críticas', icone: '▲', cor: '#d03b3b', st: ['CONFLITO', 'ATRASADO'] },
   { id: 'atencao', nome: 'Podem atrasar', icone: '◆', cor: '#fab219', st: ['EM RISCO'] },
   { id: 'cego', nome: 'Sem localização', icone: '●', cor: '#ec835a', st: ['SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM ORIGEM'] },
   { id: 'veiculo', nome: 'Sem veículo', icone: '■', cor: '#7c6bc4', st: ['SEM PLACA'] },

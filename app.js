@@ -54,9 +54,16 @@ function selos() {
     el.classList.toggle('ok', !!viva);
     el.title = t ? nome + ': dados de ' + relogio(t) : nome + ' não conectado. Clique para abrir.';
   }
-  const ultimo = Math.max(hubEm, mmEm);
-  $('#atualizado').textContent = ultimo ? 'Atualizado às ' + relogio(ultimo) : 'Aguardando dados';
-  $('#aviso').hidden = !!hubEm;
+  /* O horário é o da fonte mais atrasada: nunca parece mais novo do que os dados são. */
+  const fontes = [['Hubs', hubEm], ['MMRisk', mmEm]], ligadas = fontes.filter(f => f[1]);
+  const paradas = fontes.filter(([, t]) => !t || Date.now() - t >= 180000);
+  $('#atualizado').textContent = ligadas.length ? 'Atualizado às ' + relogio(Math.min(...ligadas.map(f => f[1]))) : 'Aguardando dados';
+  const aviso = $('#aviso');
+  aviso.hidden = !paradas.length;
+  aviso.classList.toggle('alerta', ligadas.length > 0);
+  aviso.textContent = ligadas.length
+    ? 'Atenção: ' + paradas.map(([n, t]) => n + (t ? ' sem atualização desde ' + relogio(t) : ' não conectado')).join(' e ') + '. Os números podem estar desatualizados.'
+    : 'Sem dados ainda. Clique em Hubs e em MMRisk, no alto à direita, e use o favorito em cada aba.';
 }
 let aba = 'geral', nomes = true, rastros = true, enquadrado = false;
 let trilhas = {};
