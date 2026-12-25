@@ -61,8 +61,8 @@ function indexar(veiculos) {
 /* O MMRisk escreve a ignição de formas diferentes; valor desconhecido nunca vira "ligada". */
 function ignicao(v) {
   const t = String(v ?? '').replace(/<[^>]*(title|alt)=["']([^"']*)["'][^>]*>/gi, ' $2 ').replace(/<[^>]*>/g, ' ').trim().toUpperCase();
-  if (/DESLIG|\bOFF\b|^(0|N|NAO|NÃO|FALSE)$/.test(t)) return 'desligada';
-  if (/LIGAD|\bON\b|^(1|S|SIM|TRUE)$/.test(t)) return 'ligada';
+  if (/DESLIG|\bOFF\b|^(D|0|N|NAO|NÃO|FALSE)$/.test(t)) return 'desligada';
+  if (/LIGAD|\bON\b|^(L|1|S|SIM|TRUE)$/.test(t)) return 'ligada';
   return 'sem informação';
 }
 
