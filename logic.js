@@ -110,3 +110,16 @@ function filtrar(lista, f) {
   return lista.filter(x => (!f.status || x.status === f.status) && (!f.data || x.data === f.data) && (!f.cod || x.cod === f.cod) &&
     (!q || [x.lt, x.placa, x.motorista, x.cod, x.local].join(' ').toUpperCase().includes(q)));
 }
+
+/* Trajeto: guarda só pontos novos com deslocamento real, das últimas 24 h. */
+function rastrear(trilhas, idx, placas, agora) {
+  for (const p of placas) {
+    const v = idx.get(p), t = v && dataBR(v[3]);
+    if (!v || !Number(v[1]) || !Number(v[2]) || !t) continue;
+    const l = (trilhas[p] || []).filter(x => agora - x[2] < 864e5);
+    const u = l[l.length - 1], novo = [Number(v[1]), Number(v[2]), t];
+    if (agora - t < 864e5 && (!u || (t > u[2] && reta({ lat: u[0], lng: u[1] }, { lat: novo[0], lng: novo[1] }) > 0.05))) l.push(novo);
+    trilhas[p] = l.slice(-500);
+  }
+  return trilhas;
+}
