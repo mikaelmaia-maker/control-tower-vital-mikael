@@ -107,8 +107,22 @@ const ordenar = l => l.sort((a, b) => ORDEM.indexOf(a.status) - ORDEM.indexOf(b.
 
 function filtrar(lista, f) {
   const q = (f.busca || '').trim().toUpperCase();
-  return lista.filter(x => (!f.status || x.status === f.status) && (!f.data || x.data === f.data) && (!f.cod || x.cod === f.cod) &&
+  const em = (v, valor) => !v || !v.length || [].concat(v).includes(valor);
+  return lista.filter(x => (!f.status || x.status === f.status) && (!f.data || x.data === f.data) &&
+    (!f.de || x.data >= f.de) && (!f.ate || x.data <= f.ate) &&
+    em(f.cod, x.cod) && em(f.sit, x.status) && em(f.mot, x.motorista) && em(f.placa, x.placa) &&
     (!q || [x.lt, x.placa, x.motorista, x.cod, x.local].join(' ').toUpperCase().includes(q)));
+}
+
+/* Atalhos de período a partir de hoje (AAAA-MM-DD). Semana de segunda a domingo. */
+const PERIODOS = { hoje: 'Hoje', ontem: 'Ontem', amanha: 'Amanhã', semana: 'Esta semana', prox7: 'Próximos 7 dias', mes: 'Este mês' };
+function periodo(nome, hoje) {
+  const d = new Date(hoje + 'T12:00:00Z');
+  const mais = n => new Date(d.getTime() + n * 864e5).toISOString().slice(0, 10);
+  const seg = -((d.getUTCDay() + 6) % 7);
+  const fimMes = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+  return { hoje: [hoje, hoje], ontem: [mais(-1), mais(-1)], amanha: [mais(1), mais(1)], semana: [mais(seg), mais(seg + 6)],
+    prox7: [hoje, mais(6)], mes: [hoje.slice(0, 8) + '01', fimMes] }[nome] || ['', ''];
 }
 
 /* Trajeto: guarda só pontos novos com deslocamento real, das últimas 24 h. */
