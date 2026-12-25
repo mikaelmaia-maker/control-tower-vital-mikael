@@ -4,11 +4,11 @@ const ORDEM = ['CONFLITO', 'ATRASADO', 'EM RISCO', 'SEM SINAL', 'PLACA NÃO ENCO
 
 /* Visão gerencial: cinco grupos e a ação que cada situação pede. */
 const GRUPOS = [
-  { id: 'critico', nome: 'Crítico', icone: '▲', cor: '#d03b3b', st: ['CONFLITO', 'ATRASADO'] },
-  { id: 'atencao', nome: 'Em risco', icone: '◆', cor: '#fab219', st: ['EM RISCO'] },
-  { id: 'cego', nome: 'Sem visibilidade', icone: '●', cor: '#ec835a', st: ['SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM PLACA', 'SEM ORIGEM'] },
+  { id: 'critico', nome: 'Atrasadas', icone: '▲', cor: '#d03b3b', st: ['CONFLITO', 'ATRASADO'] },
+  { id: 'atencao', nome: 'Podem atrasar', icone: '◆', cor: '#fab219', st: ['EM RISCO'] },
+  { id: 'cego', nome: 'Sem localização', icone: '●', cor: '#ec835a', st: ['SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM PLACA', 'SEM ORIGEM'] },
   { id: 'espera', nome: 'Aguardando dado', icone: '○', cor: '#9aa3a0', st: ['AGUARDANDO MMRISK', 'CALCULANDO', 'SEM HORÁRIO'] },
-  { id: 'ok', nome: 'Sob controle', icone: '✔', cor: '#0ca30c', st: ['NO PRAZO', 'NA ORIGEM'] }
+  { id: 'ok', nome: 'No prazo', icone: '✔', cor: '#0ca30c', st: ['NO PRAZO', 'NA ORIGEM'] }
 ];
 const grupoDe = s => GRUPOS.find(g => g.st.includes(s));
 const ACOES = { 'CONFLITO': 'Trocar o veículo de uma das cargas', 'ATRASADO': 'Acionar motorista e avisar o cliente', 'EM RISCO': 'Confirmar saída do motorista',

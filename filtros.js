@@ -3,12 +3,13 @@ const LISTAS = { cod: ['Origem', 'cod'], sit: ['Situação', 'status'], mot: ['M
 const hojeBR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const br = d => d.split('-').reverse().join('/');
 let calendario, atalho = '';
+const texto = (k, v) => k === 'sit' ? nomeSt(v) : v;
 
 function rotulos() {
   $('#fData summary').textContent = 'Período: ' + (atalho ? PERIODOS[atalho] : filtro.de ? (filtro.de === filtro.ate ? br(filtro.de) : br(filtro.de) + ' a ' + br(filtro.ate)) : 'todo');
   for (const [k, [nome]] of Object.entries(LISTAS)) {
     const v = filtro[k] || [], el = $('#f-' + k);
-    el.querySelector('summary').textContent = nome + (v.length === 1 ? ': ' + v[0] : v.length ? ' (' + v.length + ')' : '');
+    el.querySelector('summary').textContent = nome + (v.length === 1 ? ': ' + texto(k, v[0]) : v.length ? ' (' + v.length + ')' : '');
     el.classList.toggle('ativo', v.length > 0);
   }
   $('#fData').classList.toggle('ativo', !!filtro.de);
@@ -18,10 +19,10 @@ function rotulos() {
 function itens(k) {
   const el = $('#f-' + k), q = el.querySelector('input[type=search]').value.toUpperCase(), marcados = filtro[k] || [];
   const conta = new Map();
-  for (const x of lista) { const v = x[LISTAS[k][1]]; if (v) conta.set(v, (conta.get(v) || 0) + 1); }
+  for (const x of filtrar(lista, { ...filtro, [k]: [] })) { const v = x[LISTAS[k][1]]; if (v) conta.set(v, (conta.get(v) || 0) + 1); }
   for (const v of marcados) if (!conta.has(v)) conta.set(v, 0);
-  el.querySelector('.itens').innerHTML = [...conta].filter(([v]) => v.toUpperCase().includes(q)).sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
-    .map(([v, n]) => `<label><input type="checkbox" value="${esc(v)}" ${marcados.includes(v) ? 'checked' : ''}><span>${esc(v)}</span><small>${n}</small></label>`).join('') || '<p>Nada encontrado.</p>';
+  el.querySelector('.itens').innerHTML = [...conta].filter(([v]) => texto(k, v).toUpperCase().includes(q)).sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
+    .map(([v, n]) => `<label><input type="checkbox" value="${esc(v)}" ${marcados.includes(v) ? 'checked' : ''}><span>${esc(texto(k, v))}</span><small>${n}</small></label>`).join('') || '<p>Nada encontrado.</p>';
 }
 
 function aplicarPeriodo(de, ate, nome) {
@@ -39,7 +40,7 @@ function limparFiltros() {
 /* ---- exportação ---- */
 function tabela() {
   return [['Situação', 'Placa', 'LT', 'Motorista', 'Origem', 'Coleta', 'Distância km', 'Chegada', 'Folga min', 'Último sinal', 'Local'],
-    ...visiveis.map(x => [x.status, x.placa, x.lt, x.motorista, x.cod, hora(x.programada), x.km ?? '', hora(x.chegada), x.folga ?? '', hora(x.sinal), x.local])];
+    ...visiveis.map(x => [nomeSt(x.status), x.placa, x.lt, x.motorista, x.cod, hora(x.programada), x.km ?? '', hora(x.chegada), x.folga ?? '', hora(x.sinal), x.local])];
 }
 const nomeArquivo = () => 'control-tower-' + hojeBR();
 

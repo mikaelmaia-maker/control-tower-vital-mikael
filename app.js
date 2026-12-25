@@ -34,17 +34,26 @@ async function proximaRota() {
   setTimeout(proximaRota, 1100);
 }
 
+/* Só toca na tela o que mudou: atualização sem piscar. */
+const pintado = new Map();
+function pintar(sel, html) {
+  if (pintado.get(sel) === html) return;
+  pintado.set(sel, html);
+  $(sel).innerHTML = html;
+}
+const nomeSt = s => (s.charAt(0) + s.slice(1).toLowerCase()).replace('mmrisk', 'MMRisk');
+const relogio = t => new Date(t).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+
 function selos() {
-  const min = t => Math.round((Date.now() - t) / 60000);
-  const selo = (el, t, max, nome, vazio) => {
-    el.className = 'pill ' + (t && min(t) < max ? 'ok' : 'ruim');
-    el.textContent = nome + ': ' + (t ? (min(t) < 1 ? 'agora' : 'há ' + min(t) + ' min') : vazio);
-  };
-  selo($('#hub'), hubEm, 3, 'Hubs', 'desconectado');
-  selo($('#mm'), mmEm, 3, 'MMRisk', 'desconectado');
+  for (const [id, nome, t] of [['#hub', 'Hubs', hubEm], ['#mm', 'MMRisk', mmEm]]) {
+    const el = $(id), viva = t && Date.now() - t < 180000;
+    el.classList.toggle('ok', !!viva);
+    el.title = t ? nome + ': dados de ' + relogio(t) : nome + ' não conectado. Clique para abrir.';
+  }
+  const ultimo = Math.max(hubEm, mmEm);
+  $('#atualizado').textContent = ultimo ? 'Atualizado às ' + relogio(ultimo) : 'Aguardando dados';
   $('#aviso').hidden = !!hubEm;
 }
-
 let aba = 'geral', nomes = true, rastros = true, enquadrado = false;
 let trilhas = JSON.parse(localStorage.getItem('ct-trilhas') || '{}');
 const ponto = c => `<i class="dot" style="--c:${c}"></i>`;
@@ -58,74 +67,89 @@ function desenhar() {
   const base = filtrar(lista, { ...filtro, status: '' });
   const vis = filtrar(lista, filtro).filter(x => !filtro.grupo || grupoDe(x.status).id === filtro.grupo);
   visiveis = vis;
+  const marca = filtro.status ? nomeSt(filtro.status) : filtro.grupo ? GRUPOS.find(g => g.id === filtro.grupo).nome : '';
+  $('#marca').hidden = !marca;
+  $('#marca').textContent = marca + '  ✕';
   const r = resumo(base, agora);
   const cartao = (g, nome, valor, nota, cor, fixo) => `<button class="kpi ${!fixo && g && filtro.grupo === g ? 'sel' : ''}" data-g="${g}"><span>${cor ? ponto(cor) : ''}${nome}</span><b>${valor}</b><em>${nota}</em></button>`;
   const pct = n => r.total ? Math.round(n / r.total * 100) + '% das cargas' : '—';
-  $('#kpis').innerHTML = cartao('', 'Cargas abertas', r.total, r.proximas24 + ' coletam em 24 h') +
-    cartao('', 'Cobertura de sinal', r.cobertura + '%', r.comSinal + ' de ' + r.total + ' com posição', '', true) +
-    ['critico', 'atencao', 'cego', 'ok'].map(id => GRUPOS.find(g => g.id === id)).map(g => cartao(g.id, g.nome, r.porGrupo[g.id], pct(r.porGrupo[g.id]), g.cor)).join('');
+  pintar('#kpis', cartao('', 'Cargas abertas', r.total, r.proximas24 + ' coletam em 24 h') +
+    cartao('', 'Com localização', r.cobertura + '%', r.comSinal + ' de ' + r.total + ' com posição', '', true) +
+    ['critico', 'atencao', 'cego', 'ok'].map(id => GRUPOS.find(g => g.id === id)).map(g => cartao(g.id, g.nome, r.porGrupo[g.id], pct(r.porGrupo[g.id]), g.cor)).join(''));
 
-  $('#acoes').innerHTML = r.acoes.map(a => `<button class="acao" data-s="${a.status}">${ponto(corDe(a.status))}<span>${a.acao}</span><b>${a.n}</b><small>${a.horas === null ? '' : a.horas < 0 ? 'vencida' : 'em ' + a.horas + ' h'}</small></button>`).join('') ||
-    '<p class="corpo">Nenhuma ação pendente.</p>';
+  pintar('#acoes', r.acoes.map(a => `<button class="acao" data-s="${a.status}">${ponto(corDe(a.status))}<span>${a.acao}</span><b>${a.n}</b><small>${a.horas === null ? '' : a.horas < 0 ? 'vencida' : 'em ' + a.horas + ' h'}</small></button>`).join('') ||
+    '<p class="corpo">Nenhuma ação pendente.</p>');
 
   if (aba === 'geral') {
   const porCod = [...new Set(base.map(x => x.cod))].map(c => [c, base.filter(x => x.cod === c)]).sort((a, b) => b[1].length - a[1].length);
   const maior = porCod.length ? porCod[0][1].length : 1;
-  $('#porOrigem').innerHTML = porCod.map(([c, l]) => `<div class="barra"><span>${esc(c)}</span><div class="pilha" style="width:${l.length / maior * 100}%">` +
+  pintar('#porOrigem', porCod.map(([c, l]) => `<div class="barra"><span>${esc(c)}</span><div class="pilha" style="width:${l.length / maior * 100}%">` +
     GRUPOS.map(g => { const n = l.filter(x => g.st.includes(x.status)).length; return n ? `<i style="flex:${n};--c:${g.cor}" title="${esc(c)} · ${g.nome}: ${n}"></i>` : ''; }).join('') +
-    `</div><b>${l.length}</b></div>`).join('');
-  $('#legenda').innerHTML = GRUPOS.map(g => `<span>${ponto(g.cor)}${g.nome}</span>`).join('');
+    `</div><b>${l.length}</b></div>`).join(''));
+  pintar('#legenda', GRUPOS.map(g => `<span>${ponto(g.cor)}${g.nome}</span>`).join(''));
 
   const horas = Array(24).fill(0);
   base.forEach(x => { if (x.programada !== null) horas[Number(new Date(x.programada).toLocaleString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }))]++; });
   const pico = Math.max(1, ...horas);
-  $('#porHora').innerHTML = horas.map((n, h) => `<div class="col" title="${h}h: ${n} coleta(s)">${n || ''}<i style="height:${n / pico * 85}%"></i></div>`).join('');
-  $('#eixo').innerHTML = horas.map((_, h) => `<span>${h}</span>`).join('');
+  pintar('#porHora', horas.map((n, h) => `<div class="col" title="${h}h: ${n} coleta(s)">${n || ''}<i style="height:${n / pico * 85}%"></i></div>`).join(''));
+  pintar('#eixo', horas.map((_, h) => `<span>${h}</span>`).join(''));
 
   }
-  if (aba === 'mapa') $('#lista').innerHTML = vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${x.status}</small></span><span>${x.km === null ? '' : x.km.toLocaleString('pt-BR') + ' km'}</span></button>`).join('') ||
-    '<p class="corpo">Nenhuma carga para os filtros.</p>';
+  if (aba === 'mapa') pintar('#lista', vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span>${x.km === null ? '' : x.km.toLocaleString('pt-BR') + ' km'}</span></button>`).join('') ||
+    '<p class="corpo">Nenhuma carga para os filtros.</p>');
 
-  if (aba === 'cargas') $('tbody').innerHTML = vis.map(x => `<tr data-id="${x.id}">
-    <td><span class="st">${ponto(corDe(x.status))}${x.status}</span>${x.obs.map(o => `<small>${esc(o)}</small>`).join('')}</td>
-    <td><b>${esc(x.placa || '—')}</b><small>${esc(x.lt)}</small></td>
-    <td>${esc(x.motorista || '—')}</td>
-    <td>${esc(x.cod)}<small>${hora(x.programada)}</small></td>
-    <td>${x.km === null ? '—' : x.km.toLocaleString('pt-BR') + ' km'}<small>${x.estimado ? 'estimado em linha reta' : dur(x.min)}</small></td>
-    <td>${hora(x.chegada)}<small>${x.folga === null ? '' : 'folga ' + dur(x.folga)}</small></td>
-    <td>${x.sinal === null ? '—' : hora(x.sinal)}<small>${esc(x.local)}</small></td></tr>`).join('') ||
-    '<tr><td colspan="7">Nenhuma carga para os filtros atuais.</td></tr>';
+  if (aba === 'cargas') pintar('tbody', vis.map(x => `<tr data-id="${x.id}">
+    <td title="${esc(x.obs.join(' | '))}"><span class="st">${ponto(corDe(x.status))}${nomeSt(x.status)}</span></td>
+    <td><b>${esc(x.placa || '—')}</b></td><td>${esc(x.lt)}</td><td>${esc(x.motorista || '—')}</td><td>${esc(x.cod)}</td><td>${hora(x.programada)}</td>
+    <td>${x.km === null ? '—' : x.km.toLocaleString('pt-BR') + (x.estimado ? ' km*' : ' km')}</td><td>${dur(x.min) || '—'}</td><td>${hora(x.chegada)}</td>
+    <td>${dur(x.folga) || '—'}</td><td>${x.sinal === null ? '—' : hora(x.sinal)}</td><td class="local" title="${esc(x.local)}">${esc(x.local)}</td></tr>`).join('') ||
+    '<tr><td colspan="12">Nenhuma carga para os filtros atuais.</td></tr>');
   desenharMapa(vis);
 }
 
+/* Mapa: cada ponto é criado uma vez e depois só movido. Popup e zoom não se perdem. */
+const marcas = new Map();
+let vistaFiltro = '';
+function marca(chave, assinatura, criar, mover) {
+  let m = marcas.get(chave);
+  if (m && m.assinatura !== assinatura) { camada.removeLayer(m.camada); m = null; }
+  if (!m) { m = { assinatura, camada: criar().addTo(camada) }; marcas.set(chave, m); }
+  else mover?.(m.camada);
+  m.viva = true;
+}
 function desenharMapa(vis) {
   if (!mapa || aba !== 'mapa') return;
-  camada.clearLayers();
-  const feitas = new Set(), pontos = [];
-  for (const x of vis) {
-    if (x.origem && !feitas.has(x.cod)) {
-      feitas.add(x.cod);
+  const agoraFiltro = JSON.stringify(filtro);
+  if (agoraFiltro !== vistaFiltro) { vistaFiltro = agoraFiltro; enquadrado = false; }
+  for (const m of marcas.values()) m.viva = false;
+  const pontos = [], feitas = new Set();
+  const porPlaca = [...vis].sort((a, b) => (b.id === sel) - (a.id === sel));
+  for (const x of porPlaca) {
+    if (x.origem && !feitas.has('o' + x.cod)) {
+      feitas.add('o' + x.cod);
       pontos.push(x.origem);
-      L.circleMarker(x.origem, { radius: 6, color: '#111827', weight: 3, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(esc(x.cod)).addTo(camada);
+      marca('o' + x.cod, '', () => L.circleMarker(x.origem, { radius: 6, color: '#111827', weight: 3, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(esc(x.cod)));
     }
-    const t = trilhas[x.placa] || [];
+    if (x.id === sel && x.pos && x.origem) marca('destino', '', () => L.polyline([x.pos, x.origem], { color: '#111827', weight: 2, dashArray: '6 6' }), l => l.setLatLngs([x.pos, x.origem]));
+    if (!x.placa || feitas.has('p' + x.placa)) continue;
+    feitas.add('p' + x.placa);
+    const t = trilhas[x.placa] || [], forte = x.id === sel;
     if (rastros && t.length > 1) {
       const linha = t.map(p => [p[0], p[1]]);
-      L.polyline(linha, { color: corPlaca(x.placa), weight: x.id === sel ? 6 : 3, opacity: x.id === sel ? 1 : .7 }).bindTooltip(esc(x.placa) + ' · desde ' + hora(t[0][2])).addTo(camada);
-      L.circleMarker(linha[0], { radius: 3, color: corPlaca(x.placa), fillOpacity: 1 }).bindTooltip('Início do trajeto ' + hora(t[0][2])).addTo(camada);
+      marca('t' + x.placa, String(forte), () => L.polyline(linha, { color: corPlaca(x.placa), weight: forte ? 6 : 3, opacity: forte ? 1 : .7 }).bindTooltip(esc(x.placa) + ' · desde ' + hora(t[0][2])), l => l.setLatLngs(linha));
     }
     if (x.pos) {
       pontos.push(x.pos);
-      L.circleMarker(x.pos, { radius: x.id === sel ? 11 : 8, color: '#fff', weight: 2, fillColor: corDe(x.status), fillOpacity: x.status === 'SEM SINAL' ? .55 : 1 })
+      const texto = `<b>${esc(x.motorista || 'Sem motorista')}</b><br>${esc(x.placa)} · ${nomeSt(x.status)}<br>Coleta: ${esc(x.cod)} (${hora(x.programada)})<br>Sinal: ${hora(x.sinal)}<br>${esc(x.local)}`;
+      marca('v' + x.placa, [forte, nomes, x.status, x.motorista].join(), () => L.circleMarker(x.pos, { radius: forte ? 11 : 8, color: '#fff', weight: 2, fillColor: corDe(x.status), fillOpacity: x.status === 'SEM SINAL' ? .55 : 1 })
         .bindTooltip(esc((x.motorista || x.placa).split(' ')[0]) + ' · ' + esc(x.placa), { permanent: nomes, direction: 'right', offset: [8, 0], className: 'rotulo' })
-        .bindPopup(`<b>${esc(x.motorista || 'Sem motorista')}</b><br>${esc(x.placa)} · ${x.status}<br>Destino da coleta: ${esc(x.cod)} (${hora(x.programada)})<br>Sinal: ${hora(x.sinal)}<br>${esc(x.local)}`)
-        .on('click', () => { sel = x.id; }).addTo(camada);
+        .bindPopup(texto).on('click', () => { sel = x.id; }),
+        m => { m.setLatLng(x.pos); if (m.getPopup().getContent() !== texto) m.setPopupContent(texto); });
     }
-    if (x.id === sel && x.pos && x.origem) L.polyline([x.pos, x.origem], { color: '#111827', weight: 2, dashArray: '6 6' }).addTo(camada);
   }
-  if (!enquadrado && pontos.length) { mapa.fitBounds(L.latLngBounds(pontos), { padding: [40, 40] }); enquadrado = true; }
+  for (const [k, m] of marcas) if (!m.viva) { camada.removeLayer(m.camada); marcas.delete(k); }
+  if (!enquadrado && pontos.length) { mapa.fitBounds(L.latLngBounds(pontos), { padding: [40, 40], maxZoom: 12 }); enquadrado = true; }
 }
-
 function mostrar(v) {
   aba = v;
   for (const b of $('#abas').children) b.classList.toggle('sel', b.dataset.v === v);
@@ -136,6 +160,8 @@ function mostrar(v) {
 
 function focar(id) {
   sel = id;
+  enquadrado = true;
+  vistaFiltro = JSON.stringify(filtro);
   mostrar('mapa');
   const x = lista.find(y => y.id === id);
   const pts = [x?.pos, x?.origem].filter(Boolean);
@@ -146,12 +172,12 @@ const abas = {};
 addEventListener('message', e => {
   if (e.origin === HUB && e.data?.tipo === 'cargas') {
     cargas = e.data.cargas.filter(monitorar);
-    hubEm = Date.now();
+    hubEm = e.data.em || Date.now();
     desenhar();
   } else if (e.origin === MM && e.data?.tipo === 'kms') {
     veiculos = indexar(e.data.veiculos);
     origens = e.data.origens || {};
-    mmEm = Date.now();
+    mmEm = e.data.em || Date.now();
     rastrear(trilhas, veiculos, cargas.map(r => placa(r.cavalo)).filter(Boolean), mmEm);
     localStorage.setItem('ct-trilhas', JSON.stringify(trilhas));
     desenhar();
@@ -181,10 +207,12 @@ function iniciar() {
   $('#bNomes').onclick = e => { nomes = !nomes; e.target.classList.toggle('on', nomes); desenhar(); };
   $('#bRastro').onclick = e => { rastros = !rastros; e.target.classList.toggle('on', rastros); desenhar(); };
   $('#bTodos').onclick = () => { sel = null; enquadrado = false; desenhar(); };
+  $('#marca').onclick = () => { filtro.status = ''; filtro.grupo = ''; desenhar(); };
   $('#hub').onclick = () => conectar('hub', HUB + '/#torre');
   $('#mm').onclick = () => conectar('mm', MM + '/GridPrincipal/Index');
   desenhar();
   setInterval(desenhar, 60000);
+  setInterval(selos, 5000);
   pedirDados(); setInterval(pedirDados, 15000);
   proximaRota();
 }

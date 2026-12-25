@@ -70,6 +70,13 @@ th,td{padding:10px 16px;border-bottom:1px solid var(--linha);vertical-align:top}
 td small{display:block;color:var(--sub);white-space:normal;max-width:320px}
 tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#f3f6f5}
 .st{display:flex;align-items:center;gap:8px;font-weight:600}
+.fonte{height:28px;border:0;background:none;padding:0 4px;font-weight:500;--c:#b9c0c8}.fonte::before{width:7px;height:7px}.fonte.ok{--c:#15803d}
+#atualizado{font-size:12px;color:var(--sub);white-space:nowrap}
+#aviso{font-size:12px;color:var(--sub)}
+#marca{border-color:var(--marca);background:#eef4f1;color:var(--marca)}
+th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.st{font-weight:500}
+@media(min-width:1200px){#filtros{flex-wrap:nowrap}#busca{min-width:0}.menu summary{max-width:170px}#filtros>button{white-space:nowrap}}
 [hidden]{display:none!important}
 @media(max-width:1100px){#kpis{grid-template-columns:repeat(3,1fr)}.tres{grid-template-columns:1fr}}
 @media(max-width:760px){header{height:auto;flex-wrap:wrap;gap:8px;padding:8px 12px}nav{height:40px;width:100%;order:3}.wrap{padding:12px}.menu{flex:1 1 45%}.menu{position:static}.pop{top:auto;left:12px!important;right:12px!important;width:auto}.pop.periodo{grid-template-columns:1fr;width:auto}#view-mapa{grid-template-columns:1fr;height:auto}#lista{max-height:240px}.area{height:60vh}}
@@ -84,11 +91,12 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#f3f6f5}
     <button data-v="mapa">Mapa ao vivo</button>
     <button data-v="cargas">Cargas</button>
   </nav>
-  <button id="hub" class="fonte" title="Abrir o Hubs para conectar">Hubs: desconectado</button>
-  <button id="mm" class="fonte" title="Abrir o MMRisk para conectar">MMRisk: desconectado</button>
+  <span id="atualizado" aria-live="off">Aguardando dados</span>
+  <button id="hub" class="fonte">Hubs</button>
+  <button id="mm" class="fonte">MMRisk</button>
 </header>
 <div class="wrap">
-  <p id="aviso" class="card corpo"><b>Para carregar os dados:</b> clique em <b>Hubs</b> no topo e, na aba que abrir, clique no favorito <b>KMS Coletor</b>. Repita em <b>MMRisk</b>.</p>
+  <p id="aviso">Sem dados ainda. Clique em Hubs e em MMRisk, no alto à direita, e use o favorito em cada aba.</p>
   <div id="filtros">
     <input id="busca" type="search" placeholder="Buscar LT, placa, motorista, origem ou local">
     <details id="fData" class="menu"><summary>Período</summary><div class="pop periodo"><div id="atalhos"></div><div><input id="calendario" type="text" aria-label="Início e fim"></div></div></details>
@@ -96,7 +104,8 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#f3f6f5}
     <details id="f-sit" class="menu"></details>
     <details id="f-mot" class="menu"></details>
     <details id="f-placa" class="menu"></details>
-    <button id="limpar">Limpar filtros</button>
+    <button id="marca" hidden title="Remover este filtro"></button>
+    <button id="limpar">Limpar</button>
     <details id="exportar" class="menu direita"><summary>Exportar</summary><div class="pop">
       <button data-x="xlsx">Excel (.xlsx)</button><button data-x="sheets">Google Sheets</button><button data-x="csv">CSV</button><button data-x="cfg">Configurar Google Sheets</button>
     </div></details>
@@ -110,9 +119,9 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#f3f6f5}
   <div id="view-geral" class="wrap" style="padding:0">
     <section id="kpis"></section>
     <section class="tres">
-      <div class="card"><h2>Ações prioritárias</h2><div id="acoes"></div></div>
-      <div class="card"><h2>Situação por origem</h2><div class="corpo"><div id="porOrigem"></div><div id="legenda" class="legenda"></div></div></div>
-      <div class="card"><h2>Coletas por hora programada</h2><div class="corpo"><div id="porHora" class="colunas"></div><div id="eixo" class="eixo"></div></div></div>
+      <div class="card"><h2>O que fazer agora</h2><div id="acoes"></div></div>
+      <div class="card"><h2>Cargas por origem</h2><div class="corpo"><div id="porOrigem"></div><div id="legenda" class="legenda"></div></div></div>
+      <div class="card"><h2>Coletas por horário</h2><div class="corpo"><div id="porHora" class="colunas"></div><div id="eixo" class="eixo"></div></div></div>
     </section>
   </div>
 
@@ -129,7 +138,7 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#f3f6f5}
   </div>
 
   <div id="view-cargas" class="card" hidden><table>
-    <thead><tr><th>SITUAÇÃO</th><th>PLACA / LT</th><th>MOTORISTA</th><th>ORIGEM / COLETA</th><th>DISTÂNCIA</th><th>CHEGADA / FOLGA</th><th>ÚLTIMA POSIÇÃO</th></tr></thead>
+    <thead><tr><th>Situação</th><th>Placa</th><th>LT</th><th>Motorista</th><th>Origem</th><th>Coleta</th><th>Distância</th><th>Tempo</th><th>Chegada</th><th>Folga</th><th>Sinal</th><th>Local atual</th></tr></thead>
     <tbody></tbody>
   </table></div>
 </div>
@@ -137,8 +146,8 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#f3f6f5}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=5"></script>
-<script src="filtros.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="logic.js?v=8"></script>
+<script src="filtros.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
