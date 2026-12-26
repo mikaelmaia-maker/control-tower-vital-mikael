@@ -139,6 +139,13 @@ function marca(chave, assinatura, criar, mover) {
   else mover?.(m.camada);
   m.viva = true;
 }
+function fichaDe(x) {
+  const cor = corDe(x.status);
+  const linhaDado = (rotulo, valor) => `<dt>${rotulo}</dt><dd>${valor}</dd>`;
+  return `<div class="ficha" style="--c:${cor}"><header><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${nomeSt(x.status)}</small></header>
+      <div class="destaque"><p><b>${x.km === null ? '—' : esc(kmTxt(x))}</b>faltam</p><p><b>${x.status === 'NA ORIGEM' ? 'na origem' : hora(x.chegada)}</b>chegada prevista</p><p><b>${hora(x.programada)}</b>${x.antes ? 'ETA origem · antes ' + x.antes : 'ETA origem'}</p></div>
+      <dl>${linhaDado('Coleta', esc(x.cod))}${linhaDado('Folga', dur(x.folga) || '—')}${linhaDado('Movimento', movimento(x))}${linhaDado('Ignição', x.ign || 'sem informação')}${linhaDado('Sinal', hora(x.sinal))}${linhaDado('Local', esc(x.local) || '—')}</dl></div>`;
+}
 function desenharMapa(vis) {
   if (!mapa || aba !== 'mapa') return;
   const agoraFiltro = JSON.stringify(filtro);
@@ -171,19 +178,17 @@ function desenharMapa(vis) {
     const quem = (x.motorista || x.placa).split(' ')[0];
     const onde = x.status === 'NA ORIGEM' ? 'na origem' : x.km === null ? nomeSt(x.status).toLowerCase() : Math.round(x.km).toLocaleString('pt-BR') + ' km';
     const html = `<div class="truck ${forte ? 'forte' : ''}" style="--c:${cor}"><i class="${x.vel > 0 ? 'anda' : ''}">${x.vel > 0 ? x.vel : x.vel === 0 ? 'P' : '?'}</i>${nomes || forte ? `<span><b>${esc(quem)}</b> ${esc(onde)}</span>` : ''}</div>`;
-    const linhaDado = (rotulo, valor) => `<dt>${rotulo}</dt><dd>${valor}</dd>`;
-    const texto = `<div class="ficha" style="--c:${cor}"><header><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa)} · ${nomeSt(x.status)}</small></header>
-      <div class="destaque"><p><b>${x.km === null ? '—' : esc(kmTxt(x))}</b>faltam</p><p><b>${x.status === 'NA ORIGEM' ? 'na origem' : hora(x.chegada)}</b>chegada prevista</p><p><b>${hora(x.programada)}</b>${x.antes ? 'ETA origem · antes ' + x.antes : 'ETA origem'}</p></div>
-      <dl>${linhaDado('Coleta', esc(x.cod))}${linhaDado('Folga', dur(x.folga) || '—')}${linhaDado('Movimento', movimento(x))}${linhaDado('Ignição', x.ign || 'sem informação')}${linhaDado('Sinal', hora(x.sinal))}${linhaDado('Local', esc(x.local) || '—')}</dl></div>`;
     marca('v' + x.placa, '', () => {
-      const m = L.marker(x.pos, { icon: icone(html, 'pino'), zIndexOffset: forte ? 1000 : 0 }).bindPopup(texto, { minWidth: 300, maxWidth: 320, offset: [0, -12] }).on('click', () => { sel = m.carga; desenhar(); });
+      const m = L.marker(x.pos, { icon: icone(html, 'pino'), zIndexOffset: forte ? 1000 : 0 }).on('click', () => { sel = m.carga; desenhar(); });
       m.carga = x.id; m.html = html; return m;
     }, m => {
       m.carga = x.id; m.setLatLng(x.pos); m.setZIndexOffset(forte ? 1000 : 0);
       if (m.html !== html) { m.html = html; m.setIcon(icone(html, 'pino')); }
-      if (m.getPopup().getContent() !== texto) m.setPopupContent(texto);
     });
   }
+  const escolhido = lista.find(x => x.id === sel);
+  $('#ficha').hidden = !escolhido;
+  if (escolhido) pintar('#ficha', '<button data-fechar aria-label="Fechar">×</button>' + fichaDe(escolhido));
   for (const [k, m] of marcas) if (!m.viva) { camada.removeLayer(m.camada); marcas.delete(k); }
   if (!enquadrado && pontos.length) { mapa.fitBounds(L.latLngBounds(pontos), { padding: [40, 40], maxZoom: 12 }); enquadrado = true; }
 }
@@ -217,7 +222,7 @@ function focar(id) {
   mostrar('mapa');
   const x = lista.find(y => y.id === id);
   const pts = [x?.pos, x?.origem].filter(Boolean);
-  if (pts.length && mapa) mapa.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 13 });
+  if (pts.length && mapa) mapa.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [60, 80], paddingBottomRight: [360, 90], maxZoom: 13 });
 }
 /* ---- alertas a cada 15 minutos, mostrados aqui e dentro do Hubs ---- */
 const INTERVALO_ALERTA = 15 * 60000;
@@ -343,6 +348,7 @@ function iniciar() {
   $('#kpis').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro.grupo = b.dataset.g; filtro.status = ''; b.dataset.g ? mostrar('cargas') : desenhar(); };
   $('#acoes').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.status = b.dataset.s; filtro.grupo = ''; mostrar('cargas'); } };
   $('tbody').onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) focar(Number(tr.dataset.id)); };
+  $('#ficha').onclick = e => { if (e.target.closest('[data-fechar]')) { sel = null; desenhar(); } };
   $('#bImp').onclick = () => { verImportantes = !verImportantes; desenhar(); };
   $('#lista').onclick = e => { const b = e.target.closest('button'); if (b) focar(Number(b.dataset.id)); };
   $('#porOrigem').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.cod = [b.dataset.cod]; rotulos(); mostrar('cargas'); } };
