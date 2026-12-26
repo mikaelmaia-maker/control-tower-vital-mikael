@@ -68,7 +68,7 @@ function selos() {
 const kmTxt = x => x.km === null ? 'distância indisponível' : x.km.toLocaleString('pt-BR') + ' km';
 /* Resumo de viagem usado no mapa, na lista e nos alertas. */
 const viagem = x => x.status === 'NA ORIGEM' || x.km === 0 ? 'Na origem' : x.km === null ? 'Sem previsão' : 'Faltam ' + kmTxt(x) + ' · chega ' + hora(x.chegada);
-let aba = 'geral', nomes = true, rastros = true, enquadrado = false;
+let aba = 'geral', nomes = true, rastros = false, enquadrado = false;
 let trilhas = {};
 localStorage.removeItem('ct-trilhas'); localStorage.removeItem('ct-script'); // apaga o que versões antigas gravaram
 const ponto = c => `<i class="dot" style="--c:${c}"></i>`;
@@ -108,7 +108,7 @@ function desenhar() {
 
   grafico(base);
   }
-  if (aba === 'alertas') pintar('#alertas', boletim ? '<p class="corpo">' + esc(boletim.titulo) + '</p>' + boletim.linhas.map(l => `<div class="alerta ${l.nivel}"><b>${esc(l.titulo)}</b><span>${esc(l.texto)}</span></div>`).join('') : '<p class="corpo">O primeiro relatório sai assim que o Hubs e o MMRisk estiverem atualizados.</p>');
+  if (aba === 'alertas') pintar('#alertas', boletim ? '<p class="corpo topo-avisos">' + esc(boletim.titulo) + '<button data-limpar>Limpar avisos</button></p>' + boletim.linhas.map(l => `<div class="alerta ${l.nivel}"><b>${esc(l.titulo)}</b><span>${esc(l.texto)}</span></div>`).join('') : '<p class="corpo">O primeiro relatório sai assim que o Hubs e o MMRisk estiverem atualizados.</p>');
   if (aba === 'mapa') pintar('#lista', vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem">${viagem(x)}<small>${movimento(x)}</small><small>Prazo ${hora(x.programada)} · ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
     '<p class="corpo">Nenhuma carga para os filtros.</p>');
 
@@ -138,29 +138,43 @@ function desenharMapa(vis) {
   for (const m of marcas.values()) m.viva = false;
   const pontos = [], feitas = new Set();
   const porPlaca = [...vis].sort((a, b) => (b.id === sel) - (a.id === sel));
+  const icone = (html, classe) => L.divIcon({ html, className: classe, iconSize: [0, 0] });
   for (const x of porPlaca) {
     if (x.origem && !feitas.has('o' + x.cod)) {
       feitas.add('o' + x.cod);
       pontos.push(x.origem);
-      marca('o' + x.cod, '', () => L.circleMarker(x.origem, { radius: 6, color: '#111827', weight: 3, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(esc(x.cod)));
+      const daqui = vis.filter(y => y.cod === x.cod), indo = new Set(daqui.filter(y => y.pos).map(y => y.placa)).size;
+      const html = `<div class="origem"><b>${esc(x.cod.replace(/^PEGAKI /, ''))}</b><small>${indo} de ${daqui.length} com posição</small></div>`;
+      marca('o' + x.cod, html, () => L.marker(x.origem, { icon: icone(html, 'pino'), zIndexOffset: 500 }));
     }
-    if (x.id === sel && x.pos && x.origem) marca('destino', '', () => L.polyline([x.pos, x.origem], { color: '#111827', weight: 2, dashArray: '6 6' }).bindTooltip(esc(viagem(x)), { permanent: true, direction: 'center', className: 'rotulo' }), l => { l.setLatLngs([x.pos, x.origem]); l.setTooltipContent(esc(viagem(x))); });
     if (!x.placa || feitas.has('p' + x.placa)) continue;
     feitas.add('p' + x.placa);
-    const t = trilhas[x.placa] || [], forte = x.id === sel;
-    if (rastros && t.length > 1) {
+    const t = trilhas[x.placa] || [], forte = x.id === sel, cor = corDe(x.status);
+    if ((rastros || forte) && t.length > 1) {
       const linha = t.map(p => [p[0], p[1]]);
-      marca('t' + x.placa, String(forte), () => L.polyline(linha, { color: corPlaca(x.placa), weight: forte ? 6 : 3, opacity: forte ? 1 : .7 }).bindTooltip(esc(x.placa) + ' · desde ' + hora(t[0][2])), l => l.setLatLngs(linha));
+      marca('t' + x.placa, String(forte), () => L.polyline(linha, { color: corPlaca(x.placa), weight: forte ? 4 : 2, opacity: forte ? 1 : .6 }).bindTooltip(esc(x.placa) + ' · desde ' + hora(t[0][2])), l => l.setLatLngs(linha));
     }
-    if (x.pos) {
-      pontos.push(x.pos);
-      const rotulo = esc((x.motorista || x.placa).split(' ')[0]) + ' · ' + esc(x.placa) + (x.km === null ? '' : ' · ' + esc(kmTxt(x)) + ' · ' + (x.status === 'NA ORIGEM' ? 'na origem' : 'chega ' + hora(x.chegada))) + (x.vel > 0 ? ' · ' + x.vel + ' km/h' : '');
-      const texto = `<b>${esc(x.motorista || 'Sem motorista')}</b><br>${esc(x.placa)} · ${nomeSt(x.status)}<br>Coleta: ${esc(x.cod)}<br>Prazo: ${hora(x.programada)}<br><b>${viagem(x)}</b><br><b>${movimento(x)}</b><br>Ignição: ${x.ign || 'sem informação'}<br>Sinal: ${hora(x.sinal)}<br>${esc(x.local)}`;
-      marca('v' + x.placa, [forte, nomes, x.motorista].join(), () => L.circleMarker(x.pos, { radius: forte ? 11 : 8, color: '#fff', weight: 2, fillColor: corDe(x.status), fillOpacity: x.status === 'SEM SINAL' ? .55 : 1 })
-        .bindTooltip(rotulo, { permanent: nomes, direction: 'right', offset: [8, 0], className: 'rotulo' })
-        .bindPopup(texto).on('click', () => { sel = x.id; }),
-        m => { m.setLatLng(x.pos); m.setTooltipContent(rotulo); m.setStyle({ fillColor: corDe(x.status), fillOpacity: x.status === 'SEM SINAL' ? .55 : 1 }); if (m.getPopup().getContent() !== texto) m.setPopupContent(texto); });
-    }
+    if (!x.pos) continue;
+    pontos.push(x.pos);
+    /* ligação caminhão → coleta, na cor da situação: mostra quem vai para onde */
+    if (x.origem && x.km > 0) marca('d' + x.placa, [forte, cor, sel !== null].join(),
+      () => L.polyline([x.pos, x.origem], { color: cor, weight: forte ? 4 : 1.5, opacity: forte ? 1 : sel !== null ? .15 : .55, dashArray: forte ? null : '4 6', interactive: false }),
+      l => l.setLatLngs([x.pos, x.origem]));
+    const quem = (x.motorista || x.placa).split(' ')[0];
+    const onde = x.status === 'NA ORIGEM' ? 'na origem' : x.km === null ? nomeSt(x.status).toLowerCase() : Math.round(x.km).toLocaleString('pt-BR') + ' km';
+    const html = `<div class="truck ${forte ? 'forte' : ''}" style="--c:${cor}"><i class="${x.vel > 0 ? 'anda' : ''}">${x.vel > 0 ? x.vel : x.vel === 0 ? 'P' : '?'}</i>${nomes || forte ? `<span><b>${esc(quem)}</b> ${esc(onde)}</span>` : ''}</div>`;
+    const linhaDado = (rotulo, valor) => `<dt>${rotulo}</dt><dd>${valor}</dd>`;
+    const texto = `<div class="ficha" style="--c:${cor}"><header><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa)} · ${nomeSt(x.status)}</small></header>
+      <div class="destaque"><p><b>${x.km === null ? '—' : esc(kmTxt(x))}</b>faltam</p><p><b>${x.status === 'NA ORIGEM' ? 'na origem' : hora(x.chegada)}</b>chegada prevista</p><p><b>${hora(x.programada)}</b>prazo</p></div>
+      <dl>${linhaDado('Coleta', esc(x.cod))}${linhaDado('Folga', dur(x.folga) || '—')}${linhaDado('Movimento', movimento(x))}${linhaDado('Ignição', x.ign || 'sem informação')}${linhaDado('Sinal', hora(x.sinal))}${linhaDado('Local', esc(x.local) || '—')}</dl></div>`;
+    marca('v' + x.placa, '', () => {
+      const m = L.marker(x.pos, { icon: icone(html, 'pino'), zIndexOffset: forte ? 1000 : 0 }).bindPopup(texto, { minWidth: 300, maxWidth: 320, offset: [0, -12] }).on('click', () => { sel = m.carga; desenhar(); });
+      m.carga = x.id; m.html = html; return m;
+    }, m => {
+      m.carga = x.id; m.setLatLng(x.pos); m.setZIndexOffset(forte ? 1000 : 0);
+      if (m.html !== html) { m.html = html; m.setIcon(icone(html, 'pino')); }
+      if (m.getPopup().getContent() !== texto) m.setPopupContent(texto);
+    });
   }
   for (const [k, m] of marcas) if (!m.viva) { camada.removeLayer(m.camada); marcas.delete(k); }
   if (!enquadrado && pontos.length) { mapa.fitBounds(L.latLngBounds(pontos), { padding: [40, 40], maxZoom: 12 }); enquadrado = true; }
@@ -215,15 +229,17 @@ function emitirAlerta(forcar) {
   /* sem as duas fontes em dia não há previsão; o primeiro relatório espera as rotas */
   if (!parado && lista.some(x => x.status === 'CALCULANDO')) return;
   if (parado && !boletim && (!mmEm && performance.now() < 90000)) return;
-  const itens = parado ? [] : relatorio(lista);
+  /* coleta vencida há mais de um dia e aviso já limpo não voltam */
+  const vale = x => !limpos.has(x.id) && (x.programada === null || x.programada > agora - 864e5);
+  const itens = parado ? [] : relatorio(lista).filter(i => vale(i.x));
   const n = v => itens.filter(i => i.nivel === v).length;
-  const emViagem = parado ? [] : conflitosViagem(lista, viagens, origens, veiculos, agora);
+  const emViagem = parado ? [] : conflitosViagem(lista, viagens, origens, veiculos, agora).filter(i => !limpos.has(i.x.id));
   const linhas = parado
     ? [{ nivel: 'ruim', titulo: 'Sem previsão: ' + (!fresco(mmEm) ? 'MMRisk' : 'Hubs') + ' desatualizado', texto: 'Entre no sistema e clique no favorito KMS Coletor para voltar a atualizar.' }]
     : emViagem.map(linhaViagem).concat(itens.map(({ x, nivel, veredito, maisPerto }) => ({ nivel,
       titulo: veredito + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + x.placa + (maisPerto ? ' · mais próximo de ' + x.cod : ''),
       texto: x.cod + ' · LT ' + x.lt + ' · prazo ' + hora(x.programada) + ' · ' + viagem(x) + ' · ' + movimento(x) + ' · ignição ' + (x.ign || 'sem informação') })));
-  boletim = { em: agora, parado, linhas, graves: parado ? 1 : n('ruim') + n('atencao') + emViagem.length,
+  boletim = { em: agora, parado, linhas, ids: emViagem.concat(itens).map(i => i.x.id), graves: parado ? 1 : n('ruim') + n('atencao') + emViagem.length,
     titulo: CLIENTES[cliente] + ' · Relatório das ' + relogio(agora) + (parado ? '' : ': ' + emViagem.length + ' afetadas por viagem em andamento, ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
   $('#nAlertas').textContent = boletim.graves || '';
   $('#toast').textContent = boletim.titulo;
@@ -232,6 +248,16 @@ function emitirAlerta(forcar) {
   enviarBoletim();
   desenhar();
 }
+/* vale enquanto a página estiver aberta: nada é gravado no navegador */
+const limpos = new Set();
+function limparAvisos() {
+  if (!boletim) return;
+  boletim.ids?.forEach(id => limpos.add(id));
+  Object.assign(boletim, { em: Date.now(), ids: [], linhas: [], graves: 0, titulo: 'Avisos limpos às ' + relogio(Date.now()) + '. Só aparecem avisos novos.' });
+  $('#nAlertas').textContent = '';
+  fecharAviso(); enviarBoletim(); desenhar();
+}
+addEventListener('click', e => { if (e.target.closest?.('[data-limpar]')) limparAvisos(); });
 function enviarBoletim() {
   if (boletim && hubJanela && !hubJanela.closed) hubJanela.postMessage({ tipo: 'alertas', boletim }, HUB);
 }
@@ -284,6 +310,9 @@ function iniciar() {
   mapa = L.map('mapa', { preferCanvas: true }).setView([-20, -48], 5);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(mapa);
   camada = L.layerGroup().addTo(mapa);
+  /* de longe os nomes se amontoam: ficam só os marcadores */
+  const zoom = () => $('#mapa').classList.toggle('longe', mapa.getZoom() < 7);
+  mapa.on('zoomend', zoom); zoom();
   }
   $('#abas').onclick = e => { const b = e.target.closest('button'); if (b) mostrar(b.dataset.v); };
   $('#kpis').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro.grupo = b.dataset.g; filtro.status = ''; b.dataset.g ? mostrar('cargas') : desenhar(); };

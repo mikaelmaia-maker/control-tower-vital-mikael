@@ -120,6 +120,26 @@ tbody tr:nth-child(even){background:#fafbfc}
 .wrap>[id^=view-]:not([hidden]),#view-alertas:not([hidden]){animation:entra .18s ease-out}@keyframes entra{from{opacity:0;transform:translateY(4px)}}
 @media(max-width:1100px){.tres{grid-template-columns:1fr}#mix{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* mapa */
+.pino{background:none;border:0}
+.origem{position:absolute;transform:translate(-50%,-100%) translateY(-7px);background:#111827;color:#fff;border-radius:6px;padding:3px 8px;white-space:nowrap;text-align:center;line-height:1.25;box-shadow:0 4px 12px rgba(17,24,39,.3)}
+.origem::after{content:"";position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#111827}
+.origem b{display:block;font-size:11px}.origem small{display:block;font-size:10px;opacity:.75}
+.truck{position:absolute;transform:translate(-13px,-13px);display:flex;align-items:center;white-space:nowrap;cursor:pointer}
+.truck i{width:26px;height:26px;flex:none;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 2px 6px rgba(17,24,39,.35);display:grid;place-items:center;color:#fff;font:700 10px/1 Inter,sans-serif;z-index:1}
+.truck i.anda{outline:2px solid var(--c);outline-offset:2px}
+.truck span{margin-left:-8px;padding:2px 9px 2px 12px;background:#fff;border:1px solid var(--linha);border-radius:0 99px 99px 0;font-size:11px;box-shadow:0 2px 6px rgba(17,24,39,.15)}
+.truck.forte i{width:32px;height:32px;font-size:12px}.truck.forte span{border-color:#111827;border-width:2px}
+#mapa.longe .truck:not(.forte) span,#mapa.longe .origem small{display:none}
+.leaflet-popup-content{margin:0!important;width:300px!important}.leaflet-popup-content-wrapper{border-radius:10px;overflow:hidden}
+.ficha header{display:block;height:auto;position:static;padding:10px 14px;border-left:5px solid var(--c);border-bottom:1px solid var(--linha)}
+.ficha header b{display:block;font-size:13px}.ficha header small{color:var(--sub)}
+.ficha .destaque{display:grid;grid-template-columns:repeat(3,1fr);background:#f6f7f8}
+.ficha .destaque p{margin:0;padding:8px 10px;font-size:10px;color:var(--sub)}.ficha .destaque b{display:block;font-size:13px;color:var(--txt)}
+.ficha dl{display:grid;grid-template-columns:76px 1fr;gap:3px 8px;padding:10px 14px;font-size:12px}.ficha dt{color:var(--sub)}.ficha dd{margin:0}
+.guia{position:absolute;left:12px;bottom:12px;z-index:500;background:#fff;border:1px solid var(--linha);border-radius:8px;padding:8px 10px;font-size:11px;display:flex;gap:12px;flex-wrap:wrap;max-width:calc(100% - 24px);box-shadow:0 4px 14px rgba(17,24,39,.12)}
+.guia span{display:flex;align-items:center;gap:5px}
+.guia{align-items:center}.guia button{height:28px;padding:0 10px;font-size:11px}.topo-avisos{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #impressao{display:none}
 @media print{@page{size:A4 landscape;margin:12mm}body{background:#fff}#app,#toast,dialog{display:none!important}#impressao{display:block}#impressao h1{font-size:16px}#impressao p{font-size:11px;color:#444;margin-bottom:8px}#impressao table{white-space:normal}#impressao th{position:static}#impressao th,#impressao td{font-size:11px;padding:4px 6px}#impressao tr{break-inside:avoid}}
 </style>
@@ -176,9 +196,10 @@ tbody tr:nth-child(even){background:#fafbfc}
     <div id="lista"></div>
     <div class="area">
       <div id="mapa"></div>
+      <div class="guia"><button data-limpar>Limpar avisos</button><span><i class="dot" style="--c:#d03b3b"></i>Crítica</span><span><i class="dot" style="--c:#fab219"></i>Pode atrasar</span><span><i class="dot" style="--c:#0ca30c"></i>No prazo</span><span><i class="dot" style="--c:#ec835a"></i>Sem localização</span><span>Número = km/h · P = parado · ? = sem leitura</span></div>
       <div class="ferramentas">
         <button id="bNomes" class="on">Nomes</button>
-        <button id="bRastro" class="on">Trajetos</button>
+        <button id="bRastro">Trajetos</button>
         <button id="bTodos">Ver todos</button>
       </div>
     </div>
@@ -195,8 +216,8 @@ tbody tr:nth-child(even){background:#fafbfc}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=27"></script>
-<script src="filtros.js?v=27"></script>
-<script src="app.js?v=27"></script>
+<script src="logic.js?v=28"></script>
+<script src="filtros.js?v=28"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
