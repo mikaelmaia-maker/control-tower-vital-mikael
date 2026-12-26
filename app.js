@@ -203,7 +203,10 @@ const linhaViagem = ({ x, v, nivel, folga, quem }) => ({ nivel,
   titulo: (nivel === 'ruim' ? 'CONFLITO: ainda em viagem' : nivel === 'atencao' ? 'Risco: viagem termina em cima da coleta' : 'Em viagem, não dá para confirmar') + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + (x.placa || 'sem placa'),
   texto: 'Viagem ' + v.lt + ' (' + v.status.toLowerCase() + ') até ' + (v.cidade || v.cod) + ', término previsto ' + hora(v.fim) + ' · coleta ' + x.lt + ' em ' + x.cod + ' às ' + hora(x.programada) +
     (folga === null ? ' · sem horário de término' : folga < 0 ? ' · atraso estimado ' + dur(-folga) : ' · folga ' + dur(folga)) + ' · mesmo(a) ' + quem });
-let boletim = null, hubJanela = null;
+let boletim = null, hubJanela = null, prazoAviso;
+const fecharAviso = () => { $('#toast').hidden = true; };
+/* clicar em qualquer lugar fora do aviso também fecha */
+addEventListener('click', e => { if (!$('#toast').contains(e.target)) fecharAviso(); }, true);
 function emitirAlerta(forcar) {
   const agora = Date.now(), fresco = t => t && agora - t < 180000;
   if (!hubEm || (!forcar && boletim && agora - boletim.em < INTERVALO_ALERTA)) return;
@@ -224,6 +227,7 @@ function emitirAlerta(forcar) {
   $('#nAlertas').textContent = boletim.graves || '';
   $('#toast').textContent = boletim.titulo;
   $('#toast').hidden = false;
+  clearTimeout(prazoAviso); prazoAviso = setTimeout(fecharAviso, 30000);
   enviarBoletim();
   desenhar();
 }
