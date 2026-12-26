@@ -79,6 +79,7 @@ const corPlaca = p => `hsl(${[...p].reduce((h, c) => (h * 31 + c.charCodeAt(0)) 
 function desenhar() {
   const agora = Date.now();
   const todas = ordenar(conflitos(cargas.map(r => avaliar(r, veiculos, origens, agora, rota))));
+  geral = todas;
   lista = doCliente(todas, cliente);
   pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(todas, k).length}</small></button>`).join(''));
   selos();
@@ -214,7 +215,9 @@ function focar(id) {
 }
 /* ---- alertas a cada 15 minutos, mostrados aqui e dentro do Hubs ---- */
 const INTERVALO_ALERTA = 15 * 60000;
-let viagens = [];
+let viagens = [], geral = [], ultimoAuto = 0;
+const paradoDesde = new Map(), sabidos = new Set();
+const urgentes = () => importantes(geral, paradoDesde, Date.now()).filter(i => !limpos.has(i.x.id));
 const linhaViagem = ({ x, v, nivel, folga, quem }) => ({ nivel,
   titulo: (nivel === 'ruim' ? 'CONFLITO: ainda em viagem' : nivel === 'atencao' ? 'Risco: viagem termina em cima da coleta' : 'Em viagem, não dá para confirmar') + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + (x.placa || 'sem placa'),
   texto: 'Viagem ' + v.lt + ' (' + v.status.toLowerCase() + ') até ' + (v.cidade || v.cod) + ', término previsto ' + hora(v.fim) + ' · coleta ' + x.lt + ' em ' + x.cod + ' às ' + hora(x.programada) +
@@ -235,17 +238,24 @@ function emitirAlerta(forcar) {
   const itens = parado ? [] : relatorio(lista).filter(i => vale(i.x));
   const n = v => itens.filter(i => i.nivel === v).length;
   const emViagem = parado ? [] : conflitosViagem(lista, viagens, origens, veiculos, agora).filter(i => !limpos.has(i.x.id));
+  const imp = parado ? [] : urgentes(), novos = imp.filter(i => !sabidos.has(i.chave));
+  imp.forEach(i => sabidos.add(i.chave));
+  /* abre sozinho só com caso importante novo ou na volta dos 15 minutos */
+  const abrir = novos.length > 0 || agora - ultimoAuto >= INTERVALO_ALERTA;
   const linhas = parado
     ? [{ nivel: 'ruim', titulo: 'Sem previsão: ' + (!fresco(mmEm) ? 'MMRisk' : 'Hubs') + ' desatualizado', texto: 'Entre no sistema e clique no favorito KMS Coletor para voltar a atualizar.' }]
-    : emViagem.map(linhaViagem).concat(itens.map(({ x, nivel, veredito, maisPerto }) => ({ nivel,
+    : imp.map(({ x, tipo, texto }) => ({ nivel: tipo === 'confirmar' ? 'atencao' : 'ruim', titulo: 'IMPORTANTE: ' + texto + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + (x.placa || 'sem placa'), texto: CLIENTES[x.cliente] + ' · ' + x.cod + ' · LT ' + x.lt + ' · ETA origem ' + prazo(x) + ' · ' + viagem(x) })).concat(emViagem.map(linhaViagem),itens.map(({ x, nivel, veredito, maisPerto }) => ({ nivel,
       titulo: veredito + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + x.placa + (maisPerto ? ' · mais próximo de ' + x.cod : ''),
       texto: x.cod + ' · LT ' + x.lt + ' · ETA origem ' + prazo(x) + ' · ' + viagem(x) + ' · ' + movimento(x) + ' · ignição ' + (x.ign || 'sem informação') })));
-  boletim = { em: agora, parado, linhas, ids: emViagem.concat(itens).map(i => i.x.id), graves: parado ? 1 : n('ruim') + n('atencao') + emViagem.length,
+  boletim = { em: agora, parado, linhas, abrir, chaves: imp.map(i => i.chave), ids: emViagem.concat(itens).map(i => i.x.id), graves: parado ? 1 : n('ruim') + n('atencao') + emViagem.length,
     titulo: CLIENTES[cliente] + ' · Relatório das ' + relogio(agora) + (parado ? '' : ': ' + emViagem.length + ' afetadas por viagem em andamento, ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
   $('#nAlertas').textContent = boletim.graves || '';
-  $('#toast').textContent = boletim.titulo;
-  $('#toast').hidden = false;
-  clearTimeout(prazoAviso); prazoAviso = setTimeout(fecharAviso, 30000);
+  if (abrir) {
+    ultimoAuto = agora;
+    $('#toast').textContent = novos.length ? novos.length + ' aviso(s) importante(s): ' + novos[0].texto + ' · ' + (novos[0].x.motorista || novos[0].x.placa) : boletim.titulo;
+    $('#toast').hidden = false;
+    clearTimeout(prazoAviso); prazoAviso = setTimeout(fecharAviso, 30000);
+  }
   enviarBoletim();
   desenhar();
 }
@@ -263,7 +273,7 @@ function enviarBoletim() {
   if (boletim && hubJanela && !hubJanela.closed) hubJanela.postMessage({ tipo: 'alertas', boletim }, HUB);
 }
 /* se as fontes voltam depois de um aviso de parada, o relatório sai na hora */
-const conferirAlerta = () => emitirAlerta(boletim?.parado && Date.now() - hubEm < 180000 && Date.now() - mmEm < 180000);
+const conferirAlerta = () => emitirAlerta((boletim && urgentes().some(i => !sabidos.has(i.chave))) || boletim?.parado && Date.now() - hubEm < 180000 && Date.now() - mmEm < 180000);
 
 /* ---- coletores: o painel só aceita mensagens vindas do Hubs e do MMRisk ---- */
 const abas = {};
@@ -298,6 +308,7 @@ addEventListener('message', evento => {
     veiculos = indexar(e.data.veiculos);
     origens = e.data.origens || {};
     mmEm = e.data.em || Date.now();
+    for (const [p, v] of veiculos) if (Number(v[6]) === 0 && v.length > 6) { if (!paradoDesde.has(p)) paradoDesde.set(p, mmEm); } else paradoDesde.delete(p);
     rastrear(trilhas, veiculos, cargas.map(r => placa(r.cavalo)).filter(Boolean), mmEm);
     desenhar();
   }

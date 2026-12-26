@@ -94,6 +94,21 @@ function etaVigente(r) {
   return { ...c, data_carregamento: dia, eta_origem: h, eta_antes: diaAntes.slice(8) + '/' + diaAntes.slice(5, 7) + ' ' + antes.slice(0, 5) };
 }
 
+/* Só o que pede ação agora abre o aviso na tela. paradoDesde: placa -> desde quando está a 0 km/h. */
+const PARADO_MIN = 60, CONFIRMAR_H = 3;
+function importantes(lista, paradoDesde, agora) {
+  const saida = [];
+  for (const x of lista) {
+    if (x.status === 'NA ORIGEM' || x.programada === null || x.programada < agora - 864e5) continue;
+    const falta = (x.programada - agora) / 3600000, desde = paradoDesde.get(x.placa);
+    const add = (tipo, texto) => saida.push({ chave: x.id + '|' + tipo + '|' + x.programada, x, tipo, texto });
+    if (x.status === 'ATRASADO' || x.status === 'CONFLITO') add('atraso', x.status === 'CONFLITO' ? 'Conflito de placa' : 'Não vai chegar a tempo');
+    if (x.km > 0 && x.vel === 0 && desde !== undefined && agora - desde >= PARADO_MIN * 60000 && falta < 24) add('parado', 'Parado há ' + Math.floor((agora - desde) / 60000) + ' min antes da origem');
+    if (x.motorista && /^N[ÃA]O/i.test(x.confirmacao) && falta > 0 && falta <= CONFIRMAR_H) add('confirmar', 'Motorista não confirmou');
+  }
+  return saida;
+}
+
 const CLIENTES = { SHOPEE: 'Shopee', 'MERCADO LIVRE': 'Mercado Livre', PEGAKI: 'PegaKi' };
 const doCliente = (lista, c) => lista.filter(x => x.cliente === c);
 
@@ -139,7 +154,7 @@ function conflitosViagem(lista, viagens, origens, idx, agora) {
 /* rota(de, para) devolve {km, min, estimado} ou null enquanto não calculada */
 function avaliar(r, idx, origens, agora, rota) {
   const p = placa(r.cavalo), o = origens[limpo(r.cod_origem)] || null;
-  const x = { antes: r.eta_antes || '', id: r.id, cliente: r.cliente || 'SHOPEE', lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem), cidade: limpo(r.cidade_origem),
+  const x = { confirmacao: r.confirmacao || '', antes: r.eta_antes || '', id: r.id, cliente: r.cliente || 'SHOPEE', lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem), cidade: limpo(r.cidade_origem),
     data: r.data_carregamento || '', programada: dataBR(r.data_carregamento, r.eta_origem), hub: r.status || '',
     origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '', ign: '', vel: null };
   const v = p ? idx.get(p) : null;
