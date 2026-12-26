@@ -90,6 +90,36 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
 #view-mapa{grid-template-columns:460px minmax(0,1fr)}@media(max-width:760px){#view-mapa{grid-template-columns:1fr}}
 #clientes{display:flex;gap:8px;flex-wrap:wrap}#clientes button{display:flex;align-items:center;gap:10px}#clientes small{font-weight:500;color:var(--sub)}#clientes button.sel{background:var(--marca);border-color:var(--marca);color:#fff}#clientes button.sel small{color:#fff}
 #view-mapa{height:calc(100vh - 240px)}@media(max-width:760px){#view-mapa{height:auto}}
+/* visão geral */
+.wrap{gap:14px}
+#clientes{display:inline-flex;align-self:flex-start;gap:4px;padding:4px;background:#e9ecef;border-radius:10px}
+#clientes button{border:0;background:none;height:34px;border-radius:7px}#clientes button:hover{background:#fff}
+#clientes small{background:#fff;border-radius:99px;padding:0 8px;font-size:11px;line-height:18px}
+#clientes button.sel{background:var(--marca)}#clientes button.sel small{background:rgba(255,255,255,.18)}
+button,.kpi,.col,.barra,.acao,.mot,tr[data-id]{transition:background-color .15s,box-shadow .15s,border-color .15s,transform .15s}
+#kpis{gap:10px;background:none;border:0;border-radius:0}
+.kpi,.kpi:last-child{background:var(--card);border:1px solid var(--linha);border-radius:10px;box-shadow:0 1px 2px rgba(17,24,39,.05)}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(17,24,39,.09)}
+.kpi.sel{border-color:var(--marca);box-shadow:0 0 0 2px var(--marca)}
+.kpi b{font-size:32px;font-weight:700}.kpi span{font-weight:500;font-size:13px}
+#mix{display:flex;gap:2px;padding:12px 16px}#mix:empty{display:none}
+#mix button{flex-basis:0;min-width:112px;height:auto;padding:0;border:0;background:none;text-align:left;font-weight:400}
+#mix i{display:block;height:12px;background:var(--c);border-radius:3px}
+#mix span{display:block;padding-top:6px;font-size:12px;color:var(--sub);white-space:nowrap}#mix span b{color:var(--txt);margin-left:4px}
+#mix button:hover i,#mix button.sel i{box-shadow:0 0 0 2px var(--txt)}
+.card{border-radius:10px;box-shadow:0 1px 2px rgba(17,24,39,.05)}
+h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}h2 small,.dica{font-weight:400;font-size:11px;color:var(--sub)}.dica{padding:8px 16px 0}
+.tres{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.2fr);align-items:stretch}
+#porOrigem{max-height:330px;overflow:auto}
+button.barra{width:100%;border:0;background:none;padding:0 6px;border-radius:6px;font-weight:400;text-align:left}button.barra:hover{background:#eef4f1}
+.barra>span{font-weight:500}.pilha{height:16px}.pilha i{border-radius:3px}.barra>b{font-size:13px}
+.acao{height:52px;padding:0 16px}.acao:hover{background:#f3f6f5}.acao b{background:#f1f3f5;border-radius:6px;text-align:center}
+.area-col{height:170px}.area-col>span{width:72%;max-width:34px}.col b{font-size:13px}
+.col{border-radius:6px;padding:4px 0}.col.hoje{background:#eef4f1}.col.hoje small{color:var(--marca);font-weight:700}
+tbody tr:nth-child(even){background:#fafbfc}
+.wrap>[id^=view-]:not([hidden]),#view-alertas:not([hidden]){animation:entra .18s ease-out}@keyframes entra{from{opacity:0;transform:translateY(4px)}}
+@media(max-width:1100px){.tres{grid-template-columns:1fr}#mix{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #impressao{display:none}
 @media print{@page{size:A4 landscape;margin:12mm}body{background:#fff}#app,#toast,dialog{display:none!important}#impressao{display:block}#impressao h1{font-size:16px}#impressao p{font-size:11px;color:#444;margin-bottom:8px}#impressao table{white-space:normal}#impressao th{position:static}#impressao th,#impressao td{font-size:11px;padding:4px 6px}#impressao tr{break-inside:avoid}}
 </style>
@@ -132,10 +162,11 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
   </form></dialog>
   <div id="view-geral" class="wrap" style="padding:0">
     <section id="kpis"></section>
+    <section id="mix" class="card" aria-label="Situação das cargas"></section>
     <section class="tres">
       <div class="card"><h2>O que fazer agora</h2><div id="acoes"></div></div>
-      <div class="card"><h2>Cargas por origem</h2><div class="corpo"><div id="porOrigem"></div><div id="legenda" class="legenda"></div></div></div>
-      <div class="card"><h2 id="tGraf">Coletas por dia</h2><div class="corpo"><div id="graf"></div></div></div>
+      <div class="card"><h2>Cargas por origem<small>clique para abrir</small></h2><div class="corpo"><div id="porOrigem"></div><div id="legenda" class="legenda"></div></div></div>
+      <div class="card"><h2 id="tGraf">Coletas por dia</h2><p class="dica">Clique em um dia para filtrar</p><div class="corpo"><div id="graf"></div></div></div>
     </section>
   </div>
 
@@ -164,8 +195,8 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=26"></script>
-<script src="filtros.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="logic.js?v=27"></script>
+<script src="filtros.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

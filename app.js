@@ -98,11 +98,12 @@ function desenhar() {
     '<p class="corpo">Nenhuma ação pendente.</p>');
 
   if (aba === 'geral') {
+  pintar('#mix', GRUPOS.filter(g => r.porGrupo[g.id]).map(g => `<button data-g="${g.id}" class="${filtro.grupo === g.id ? 'sel' : ''}" style="flex-grow:${r.porGrupo[g.id]};--c:${g.cor}" title="${g.nome}: ${r.porGrupo[g.id]}. Clique para ver"><i></i><span>${g.nome} <b>${r.porGrupo[g.id]}</b></span></button>`).join(''));
   const porCod = [...new Set(base.map(x => x.cod))].map(c => [c, base.filter(x => x.cod === c)]).sort((a, b) => b[1].length - a[1].length);
   const maior = porCod.length ? porCod[0][1].length : 1;
-  pintar('#porOrigem', porCod.map(([c, l]) => `<div class="barra"><span title="${esc(c)}">${esc(c.replace(/^PEGAKI /, ''))}</span><div class="pilha" style="width:${l.length / maior * 100}%">` +
+  pintar('#porOrigem', porCod.map(([c, l]) => `<button class="barra" data-cod="${esc(c)}" title="Ver cargas de ${esc(c)}"><span>${esc(c.replace(/^PEGAKI /, ''))}</span><div class="pilha" style="width:${l.length / maior * 100}%">` +
     GRUPOS.map(g => { const n = l.filter(x => g.st.includes(x.status)).length; return n ? `<i style="flex:${n};--c:${g.cor}" title="${esc(c)} · ${g.nome}: ${n}"></i>` : ''; }).join('') +
-    `</div><b>${l.length}</b></div>`).join(''));
+    `</div><b>${l.length}</b></button>`).join(''));
   pintar('#legenda', GRUPOS.map(g => `<span>${ponto(g.cor)}${g.nome}</span>`).join(''));
 
   grafico(base);
@@ -171,10 +172,10 @@ function grafico(base) {
   const semana = d => new Date(d + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
   const grupos = umDia
     ? Array.from({ length: 8 }, (_, i) => ({ d: '', nome: String(i * 3).padStart(2, '0') + 'h', sub: 'às ' + String(i * 3 + 3).padStart(2, '0') + 'h', l: base.filter(x => x.programada !== null && Math.floor(horaDe(x) / 3) === i) }))
-    : [...new Set(base.map(x => x.data).filter(Boolean))].sort().slice(-14).map(d => ({ d, nome: d.slice(8) + '/' + d.slice(5, 7), sub: semana(d), l: base.filter(x => x.data === d) }));
+    : [...new Set(base.map(x => x.data).filter(Boolean))].sort().slice(-14).map(d => ({ d, nome: d.slice(8) + '/' + d.slice(5, 7), sub: d === hojeBR() ? 'hoje' : semana(d), hoje: d === hojeBR(), l: base.filter(x => x.data === d) }));
   const pico = Math.max(1, ...grupos.map(g => g.l.length));
   $('#tGraf').textContent = umDia ? 'Coletas do dia por horário' : 'Coletas por dia';
-  pintar('#graf', !base.length ? '<p>Sem coletas para mostrar.</p>' : grupos.map(c => `<button class="col" data-d="${c.d}" ${c.d ? 'title="Ver este dia"' : ''}>
+  pintar('#graf', !base.length ? '<p>Sem coletas para mostrar.</p>' : grupos.map(c => `<button class="col ${c.hoje ? 'hoje' : ''}" data-d="${c.d}" ${c.d ? 'title="Ver este dia"' : ''}>
     <b>${c.l.length || ''}</b><span class="area-col"><span style="height:${c.l.length / pico * 100}%">${GRUPOS.map(g => { const n = c.l.filter(x => g.st.includes(x.status)).length; return n ? `<i style="flex:${n};--c:${g.cor}" title="${g.nome}: ${n}"></i>` : ''; }).join('')}</span></span>
     <span>${c.nome}</span><small>${c.sub}</small></button>`).join(''));
 }
@@ -245,11 +246,11 @@ function lerMensagem(e) {
   return { origin: e.data.de === 'hub' ? HUB : MM, data: e.data.dado, source: { closed: false, postMessage: m => window.postMessage({ ct: 'sai', dado: m }, location.origin) } };
 }
 /* um coletor antigo ainda aberto não pode apagar o que o novo trouxe (só Shopee, sem velocidade) */
-const novo = { cargas: false, kms: false };
+const novo = { cargas: 0, kms: 0 };
 const antigo = d => {
   const atual = d.tipo === 'cargas' ? !!d.cargas[0]?.cliente : d.veiculos[0]?.length > 6 && !!d.origens?.['PEGAKI CAMPINAS'];
-  if (atual) novo[d.tipo] = true;
-  return !atual && novo[d.tipo];
+  if (atual) novo[d.tipo] = Date.now();
+  return !atual && Date.now() - novo[d.tipo] < 180000;
 };
 addEventListener('message', evento => {
   const e = lerMensagem(evento);
@@ -289,6 +290,8 @@ function iniciar() {
   $('#acoes').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.status = b.dataset.s; filtro.grupo = ''; mostrar('cargas'); } };
   $('tbody').onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) focar(Number(tr.dataset.id)); };
   $('#lista').onclick = e => { const b = e.target.closest('button'); if (b) focar(Number(b.dataset.id)); };
+  $('#porOrigem').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.cod = [b.dataset.cod]; rotulos(); mostrar('cargas'); } };
+  $('#mix').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.grupo = b.dataset.g; filtro.status = ''; mostrar('cargas'); } };
   $('#clientes').onclick = e => {
     const b = e.target.closest('button'); if (!b || b.dataset.c === cliente) return;
     cliente = b.dataset.c; boletim = null; enquadrado = false; $('#nAlertas').textContent = ''; $('#toast').hidden = true;
