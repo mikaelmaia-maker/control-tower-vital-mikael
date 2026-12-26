@@ -48,7 +48,7 @@ h2{font-size:14px;font-weight:600;padding:12px 16px;border-bottom:1px solid var(
 .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .acao{display:grid;grid-template-columns:8px 1fr 32px 82px;gap:10px;align-items:center;width:100%;height:44px;text-align:left;border:0;border-bottom:1px solid var(--linha);border-radius:0;font-weight:400}
 .acao b{text-align:right;font-size:15px}.acao small{text-align:right;color:var(--sub)}
-.barra{display:grid;grid-template-columns:100px 1fr 24px;gap:8px;align-items:center;height:26px}
+.barra{display:grid;grid-template-columns:minmax(0,132px) minmax(0,1fr) 28px;gap:10px;align-items:center;height:30px}.barra>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.barra>b{text-align:right}
 .pilha{display:flex;gap:2px;height:10px}.pilha i{background:var(--c);border-radius:2px}
 #graf{display:flex;gap:6px;min-height:176px}#graf p{color:var(--sub)}
 .col{flex:1;min-width:0;height:auto;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:0;font-weight:400;font-size:11px}
@@ -164,8 +164,8 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=25"></script>
-<script src="filtros.js?v=25"></script>
-<script src="app.js?v=25"></script>
+<script src="logic.js?v=26"></script>
+<script src="filtros.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

@@ -100,7 +100,7 @@ function desenhar() {
   if (aba === 'geral') {
   const porCod = [...new Set(base.map(x => x.cod))].map(c => [c, base.filter(x => x.cod === c)]).sort((a, b) => b[1].length - a[1].length);
   const maior = porCod.length ? porCod[0][1].length : 1;
-  pintar('#porOrigem', porCod.map(([c, l]) => `<div class="barra"><span>${esc(c)}</span><div class="pilha" style="width:${l.length / maior * 100}%">` +
+  pintar('#porOrigem', porCod.map(([c, l]) => `<div class="barra"><span title="${esc(c)}">${esc(c.replace(/^PEGAKI /, ''))}</span><div class="pilha" style="width:${l.length / maior * 100}%">` +
     GRUPOS.map(g => { const n = l.filter(x => g.st.includes(x.status)).length; return n ? `<i style="flex:${n};--c:${g.cor}" title="${esc(c)} · ${g.nome}: ${n}"></i>` : ''; }).join('') +
     `</div><b>${l.length}</b></div>`).join(''));
   pintar('#legenda', GRUPOS.map(g => `<span>${ponto(g.cor)}${g.nome}</span>`).join(''));
@@ -247,7 +247,7 @@ function lerMensagem(e) {
 /* um coletor antigo ainda aberto não pode apagar o que o novo trouxe (só Shopee, sem velocidade) */
 const novo = { cargas: false, kms: false };
 const antigo = d => {
-  const atual = d.tipo === 'cargas' ? !!d.cargas[0]?.cliente : d.veiculos[0]?.length > 6;
+  const atual = d.tipo === 'cargas' ? !!d.cargas[0]?.cliente : d.veiculos[0]?.length > 6 && !!d.origens?.['PEGAKI CAMPINAS'];
   if (atual) novo[d.tipo] = true;
   return !atual && novo[d.tipo];
 };
