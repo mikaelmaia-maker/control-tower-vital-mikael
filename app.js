@@ -111,8 +111,14 @@ function desenhar() {
   grafico(base);
   }
   if (aba === 'alertas') pintar('#alertas', boletim ? '<p class="corpo topo-avisos">' + esc(boletim.titulo) + '<button data-limpar>Limpar avisos</button></p>' + boletim.linhas.map(l => `<div class="alerta ${l.nivel}"><b>${esc(l.titulo)}</b><span>${esc(l.texto)}</span></div>`).join('') : '<p class="corpo">O primeiro relatório sai assim que o Hubs e o MMRisk estiverem atualizados.</p>');
-  if (aba === 'mapa') pintar('#lista', vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem">${viagem(x)}<small>${movimento(x)}</small><small>Prazo ${prazo(x)} · ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
-    '<p class="corpo">Nenhuma carga para os filtros.</p>');
+  /* lateral do mapa: quem ainda tem de chegar, pela hora do ETA origem (até 2 h de atraso); alertas só no botão */
+  const imp = aba === 'mapa' ? urgentes().filter(i => i.x.cliente === cliente) : [];
+  const motivo = new Map(imp.map(i => [i.x.id, i.texto]));
+  const lado = verImportantes ? vis.filter(x => motivo.has(x.id)) : vis.filter(x => x.motorista && x.status !== 'NA ORIGEM' && x.programada >= Date.now() - 2 * 36e5);
+  lado.sort((a, b) => a.programada - b.programada);
+  if (aba === 'mapa') pintar('#bImp', verImportantes ? '← Voltar para as chegadas' : 'Alertas importantes <b>' + imp.length + '</b>');
+  if (aba === 'mapa') pintar('#lista', lado.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem"><b>${hora(x.programada)}</b>${verImportantes ? '<small class="motivo">' + motivo.get(x.id) + '</small>' : ''}<small>${viagem(x)}</small><small>${movimento(x)}</small><small>${x.antes ? 'alterado, antes ' + x.antes + ' · ' : ''}ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
+    '<p class="corpo">' + (verImportantes ? 'Nenhum alerta importante agora.' : 'Nenhum motorista a caminho para os filtros.') + '</p>');
 
   if (aba === 'cargas') pintar('tbody', vis.map(x => `<tr data-id="${x.id}">
     <td title="${esc(x.obs.join(' | '))}"><span class="st">${ponto(corDe(x.status))}${nomeSt(x.status)}</span></td>
@@ -215,6 +221,7 @@ function focar(id) {
 }
 /* ---- alertas a cada 15 minutos, mostrados aqui e dentro do Hubs ---- */
 const INTERVALO_ALERTA = 15 * 60000;
+let verImportantes = false;
 let viagens = [], geral = [], ultimoAuto = 0;
 const paradoDesde = new Map(), sabidos = new Set();
 const urgentes = () => importantes(geral, paradoDesde, Date.now()).filter(i => !limpos.has(i.x.id));
@@ -336,6 +343,7 @@ function iniciar() {
   $('#kpis').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro.grupo = b.dataset.g; filtro.status = ''; b.dataset.g ? mostrar('cargas') : desenhar(); };
   $('#acoes').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.status = b.dataset.s; filtro.grupo = ''; mostrar('cargas'); } };
   $('tbody').onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) focar(Number(tr.dataset.id)); };
+  $('#bImp').onclick = () => { verImportantes = !verImportantes; desenhar(); };
   $('#lista').onclick = e => { const b = e.target.closest('button'); if (b) focar(Number(b.dataset.id)); };
   $('#porOrigem').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.cod = [b.dataset.cod]; rotulos(); mostrar('cargas'); } };
   $('#mix').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.grupo = b.dataset.g; filtro.status = ''; mostrar('cargas'); } };
