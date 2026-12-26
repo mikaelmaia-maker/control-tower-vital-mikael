@@ -81,6 +81,19 @@ function relatorio(lista) {
 }
 
 /* um cliente por vez na tela, sem misturar; os conflitos de placa são calculados antes, entre todos */
+/* A base do cliente pode alterar o ETA origem depois da programação: vale o previsto do marco, igual à Torre do Hubs. CPT não é usado. */
+function etaVigente(r) {
+  const t = r.andamento || [];
+  const p = t.find(q => q.origem === r.cod_origem && q.destino === r.cod_destino) || [...t].sort((a, b) => (a.seq || 0) - (b.seq || 0))[0];
+  const ms = Date.parse(p?.marcos?.ETA_ORIGEM?.previsto ?? '');
+  const { andamento, ...c } = r;
+  if (Number.isNaN(ms)) return c;
+  const s = new Date(ms - 3 * 3600000).toISOString(), dia = s.slice(0, 10), h = s.slice(11, 16) + ':00';
+  const antes = String(r.eta_origem || ''), diaAntes = String(r.data_carregamento || '').slice(0, 10);
+  if (h.slice(0, 5) === antes.slice(0, 5) && dia === diaAntes) return c;
+  return { ...c, data_carregamento: dia, eta_origem: h, eta_antes: diaAntes.slice(8) + '/' + diaAntes.slice(5, 7) + ' ' + antes.slice(0, 5) };
+}
+
 const CLIENTES = { SHOPEE: 'Shopee', 'MERCADO LIVRE': 'Mercado Livre', PEGAKI: 'PegaKi' };
 const doCliente = (lista, c) => lista.filter(x => x.cliente === c);
 
@@ -126,7 +139,7 @@ function conflitosViagem(lista, viagens, origens, idx, agora) {
 /* rota(de, para) devolve {km, min, estimado} ou null enquanto não calculada */
 function avaliar(r, idx, origens, agora, rota) {
   const p = placa(r.cavalo), o = origens[limpo(r.cod_origem)] || null;
-  const x = { id: r.id, cliente: r.cliente || 'SHOPEE', lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem), cidade: limpo(r.cidade_origem),
+  const x = { antes: r.eta_antes || '', id: r.id, cliente: r.cliente || 'SHOPEE', lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem), cidade: limpo(r.cidade_origem),
     data: r.data_carregamento || '', programada: dataBR(r.data_carregamento, r.eta_origem), hub: r.status || '',
     origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '', ign: '', vel: null };
   const v = p ? idx.get(p) : null;

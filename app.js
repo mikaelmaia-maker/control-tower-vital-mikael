@@ -67,6 +67,7 @@ function selos() {
 }
 const kmTxt = x => x.km === null ? 'distância indisponível' : x.km.toLocaleString('pt-BR') + ' km';
 /* Resumo de viagem usado no mapa, na lista e nos alertas. */
+const prazo = x => hora(x.programada) + (x.antes ? ' (alterado, antes ' + x.antes + ')' : '');
 const viagem = x => x.status === 'NA ORIGEM' || x.km === 0 ? 'Na origem' : x.km === null ? 'Sem previsão' : 'Faltam ' + kmTxt(x) + ' · chega ' + hora(x.chegada);
 let aba = 'geral', nomes = true, rastros = false, enquadrado = false;
 let trilhas = {};
@@ -109,12 +110,12 @@ function desenhar() {
   grafico(base);
   }
   if (aba === 'alertas') pintar('#alertas', boletim ? '<p class="corpo topo-avisos">' + esc(boletim.titulo) + '<button data-limpar>Limpar avisos</button></p>' + boletim.linhas.map(l => `<div class="alerta ${l.nivel}"><b>${esc(l.titulo)}</b><span>${esc(l.texto)}</span></div>`).join('') : '<p class="corpo">O primeiro relatório sai assim que o Hubs e o MMRisk estiverem atualizados.</p>');
-  if (aba === 'mapa') pintar('#lista', vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem">${viagem(x)}<small>${movimento(x)}</small><small>Prazo ${hora(x.programada)} · ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
+  if (aba === 'mapa') pintar('#lista', vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem">${viagem(x)}<small>${movimento(x)}</small><small>Prazo ${prazo(x)} · ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
     '<p class="corpo">Nenhuma carga para os filtros.</p>');
 
   if (aba === 'cargas') pintar('tbody', vis.map(x => `<tr data-id="${x.id}">
     <td title="${esc(x.obs.join(' | '))}"><span class="st">${ponto(corDe(x.status))}${nomeSt(x.status)}</span></td>
-    <td><b>${esc(x.placa || '—')}</b></td><td>${esc(x.lt)}</td><td>${esc(x.motorista || '—')}</td><td>${esc(x.cod)}</td><td>${hora(x.programada)}</td>
+    <td><b>${esc(x.placa || '—')}</b></td><td>${esc(x.lt)}</td><td>${esc(x.motorista || '—')}</td><td>${esc(x.cod)}</td><td title="${esc(prazo(x))}">${hora(x.programada)}${x.antes ? ' *' : ''}</td>
     <td>${x.km === null ? '—' : x.km.toLocaleString('pt-BR') + (x.estimado ? ' km*' : ' km')}</td><td>${dur(x.min) || '—'}</td><td>${hora(x.chegada)}</td>
     <td>${dur(x.folga) || '—'}</td><td>${x.sinal === null ? '—' : hora(x.sinal)}</td><td class="local" title="${esc(x.local)}">${esc(x.local)}</td></tr>`).join('') ||
     '<tr><td colspan="12">Nenhuma carga para os filtros atuais.</td></tr>');
@@ -165,7 +166,7 @@ function desenharMapa(vis) {
     const html = `<div class="truck ${forte ? 'forte' : ''}" style="--c:${cor}"><i class="${x.vel > 0 ? 'anda' : ''}">${x.vel > 0 ? x.vel : x.vel === 0 ? 'P' : '?'}</i>${nomes || forte ? `<span><b>${esc(quem)}</b> ${esc(onde)}</span>` : ''}</div>`;
     const linhaDado = (rotulo, valor) => `<dt>${rotulo}</dt><dd>${valor}</dd>`;
     const texto = `<div class="ficha" style="--c:${cor}"><header><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa)} · ${nomeSt(x.status)}</small></header>
-      <div class="destaque"><p><b>${x.km === null ? '—' : esc(kmTxt(x))}</b>faltam</p><p><b>${x.status === 'NA ORIGEM' ? 'na origem' : hora(x.chegada)}</b>chegada prevista</p><p><b>${hora(x.programada)}</b>prazo</p></div>
+      <div class="destaque"><p><b>${x.km === null ? '—' : esc(kmTxt(x))}</b>faltam</p><p><b>${x.status === 'NA ORIGEM' ? 'na origem' : hora(x.chegada)}</b>chegada prevista</p><p><b>${hora(x.programada)}</b>${x.antes ? 'ETA origem · antes ' + x.antes : 'ETA origem'}</p></div>
       <dl>${linhaDado('Coleta', esc(x.cod))}${linhaDado('Folga', dur(x.folga) || '—')}${linhaDado('Movimento', movimento(x))}${linhaDado('Ignição', x.ign || 'sem informação')}${linhaDado('Sinal', hora(x.sinal))}${linhaDado('Local', esc(x.local) || '—')}</dl></div>`;
     marca('v' + x.placa, '', () => {
       const m = L.marker(x.pos, { icon: icone(html, 'pino'), zIndexOffset: forte ? 1000 : 0 }).bindPopup(texto, { minWidth: 300, maxWidth: 320, offset: [0, -12] }).on('click', () => { sel = m.carga; desenhar(); });
@@ -238,7 +239,7 @@ function emitirAlerta(forcar) {
     ? [{ nivel: 'ruim', titulo: 'Sem previsão: ' + (!fresco(mmEm) ? 'MMRisk' : 'Hubs') + ' desatualizado', texto: 'Entre no sistema e clique no favorito KMS Coletor para voltar a atualizar.' }]
     : emViagem.map(linhaViagem).concat(itens.map(({ x, nivel, veredito, maisPerto }) => ({ nivel,
       titulo: veredito + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + x.placa + (maisPerto ? ' · mais próximo de ' + x.cod : ''),
-      texto: x.cod + ' · LT ' + x.lt + ' · prazo ' + hora(x.programada) + ' · ' + viagem(x) + ' · ' + movimento(x) + ' · ignição ' + (x.ign || 'sem informação') })));
+      texto: x.cod + ' · LT ' + x.lt + ' · ETA origem ' + prazo(x) + ' · ' + viagem(x) + ' · ' + movimento(x) + ' · ignição ' + (x.ign || 'sem informação') })));
   boletim = { em: agora, parado, linhas, ids: emViagem.concat(itens).map(i => i.x.id), graves: parado ? 1 : n('ruim') + n('atencao') + emViagem.length,
     titulo: CLIENTES[cliente] + ' · Relatório das ' + relogio(agora) + (parado ? '' : ': ' + emViagem.length + ' afetadas por viagem em andamento, ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
   $('#nAlertas').textContent = boletim.graves || '';
@@ -274,18 +275,24 @@ function lerMensagem(e) {
 /* um coletor antigo ainda aberto não pode apagar o que o novo trouxe (só Shopee, sem velocidade) */
 const novo = { cargas: 0, kms: 0 };
 const antigo = d => {
-  const atual = d.tipo === 'cargas' ? !!d.cargas[0]?.cliente : d.veiculos[0]?.length > 6 && !!d.origens?.['PEGAKI CAMPINAS'];
+  const atual = d.tipo === 'cargas' ? d.v === 2 : d.veiculos[0]?.length > 6 && !!d.origens?.['PEGAKI CAMPINAS'];
   if (atual) novo[d.tipo] = Date.now();
-  return !atual && Date.now() - novo[d.tipo] < 180000;
+  /* carga antiga traria o prazo errado: depois do coletor novo ela nunca volta (o painel avisa que o Hubs parou) */
+  return !atual && (d.tipo === 'cargas' ? novo.cargas > 0 : Date.now() - novo.kms < 180000);
 };
 addEventListener('message', evento => {
   const e = lerMensagem(evento);
   if (e.origin === HUB && e.data?.tipo === 'cargas' && !antigo(e.data)) {
-    cargas = e.data.cargas.filter(monitorar);
+    const prazos = new Map(cargas.map(r => [r.id, r.data_carregamento + r.eta_origem]));
+    cargas = e.data.cargas.map(etaVigente).filter(monitorar);
+    /* prazo mudou no Hubs: o relatório sai de novo na hora e o aviso limpo volta a valer */
+    const mudou = cargas.filter(r => prazos.has(r.id) && prazos.get(r.id) !== r.data_carregamento + r.eta_origem);
+    mudou.forEach(r => limpos.delete(r.id));
     viagens = e.data.viagens || [];
     hubEm = e.data.em || Date.now();
     hubJanela = e.source;
     desenhar();
+    if (mudou.length) emitirAlerta(true);
     enviarBoletim();
   } else if (e.origin === MM && e.data?.tipo === 'kms' && !antigo(e.data)) {
     veiculos = indexar(e.data.veiculos);
