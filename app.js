@@ -106,7 +106,7 @@ function desenhar() {
   grafico(base);
   }
   if (aba === 'alertas') pintar('#alertas', boletim ? '<p class="corpo">' + esc(boletim.titulo) + '</p>' + boletim.linhas.map(l => `<div class="alerta ${l.nivel}"><b>${esc(l.titulo)}</b><span>${esc(l.texto)}</span></div>`).join('') : '<p class="corpo">O primeiro relatório sai assim que o Hubs e o MMRisk estiverem atualizados.</p>');
-  if (aba === 'mapa') pintar('#lista', vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem">${viagem(x)}<small>Prazo ${hora(x.programada)} · ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
+  if (aba === 'mapa') pintar('#lista', vis.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem">${viagem(x)}<small>${movimento(x)}</small><small>Prazo ${hora(x.programada)} · ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
     '<p class="corpo">Nenhuma carga para os filtros.</p>');
 
   if (aba === 'cargas') pintar('tbody', vis.map(x => `<tr data-id="${x.id}">
@@ -151,8 +151,8 @@ function desenharMapa(vis) {
     }
     if (x.pos) {
       pontos.push(x.pos);
-      const rotulo = esc((x.motorista || x.placa).split(' ')[0]) + ' · ' + esc(x.placa) + (x.km === null ? '' : ' · ' + esc(kmTxt(x)) + ' · ' + (x.status === 'NA ORIGEM' ? 'na origem' : 'chega ' + hora(x.chegada)));
-      const texto = `<b>${esc(x.motorista || 'Sem motorista')}</b><br>${esc(x.placa)} · ${nomeSt(x.status)}<br>Coleta: ${esc(x.cod)}<br>Prazo: ${hora(x.programada)}<br><b>${viagem(x)}</b><br>Ignição: ${x.ign || 'sem informação'}<br>Sinal: ${hora(x.sinal)}<br>${esc(x.local)}`;
+      const rotulo = esc((x.motorista || x.placa).split(' ')[0]) + ' · ' + esc(x.placa) + (x.km === null ? '' : ' · ' + esc(kmTxt(x)) + ' · ' + (x.status === 'NA ORIGEM' ? 'na origem' : 'chega ' + hora(x.chegada))) + (x.vel > 0 ? ' · ' + x.vel + ' km/h' : '');
+      const texto = `<b>${esc(x.motorista || 'Sem motorista')}</b><br>${esc(x.placa)} · ${nomeSt(x.status)}<br>Coleta: ${esc(x.cod)}<br>Prazo: ${hora(x.programada)}<br><b>${viagem(x)}</b><br><b>${movimento(x)}</b><br>Ignição: ${x.ign || 'sem informação'}<br>Sinal: ${hora(x.sinal)}<br>${esc(x.local)}`;
       marca('v' + x.placa, [forte, nomes, x.motorista].join(), () => L.circleMarker(x.pos, { radius: forte ? 11 : 8, color: '#fff', weight: 2, fillColor: corDe(x.status), fillOpacity: x.status === 'SEM SINAL' ? .55 : 1 })
         .bindTooltip(rotulo, { permanent: nomes, direction: 'right', offset: [8, 0], className: 'rotulo' })
         .bindPopup(texto).on('click', () => { sel = x.id; }),
@@ -216,7 +216,7 @@ function emitirAlerta(forcar) {
     ? [{ nivel: 'ruim', titulo: 'Sem previsão: ' + (!fresco(mmEm) ? 'MMRisk' : 'Hubs') + ' desatualizado', texto: 'Entre no sistema e clique no favorito KMS Coletor para voltar a atualizar.' }]
     : emViagem.map(linhaViagem).concat(itens.map(({ x, nivel, veredito, maisPerto }) => ({ nivel,
       titulo: veredito + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + x.placa + (maisPerto ? ' · mais próximo de ' + x.cod : ''),
-      texto: x.cod + ' · LT ' + x.lt + ' · prazo ' + hora(x.programada) + ' · ' + viagem(x) + ' · ignição ' + (x.ign || 'sem informação') })));
+      texto: x.cod + ' · LT ' + x.lt + ' · prazo ' + hora(x.programada) + ' · ' + viagem(x) + ' · ' + movimento(x) + ' · ignição ' + (x.ign || 'sem informação') })));
   boletim = { em: agora, parado, linhas, graves: parado ? 1 : n('ruim') + n('atencao') + emViagem.length,
     titulo: 'Relatório das ' + relogio(agora) + (parado ? '' : ': ' + emViagem.length + ' afetadas por viagem em andamento, ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
   $('#nAlertas').textContent = boletim.graves || '';

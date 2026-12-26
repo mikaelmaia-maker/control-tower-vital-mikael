@@ -80,6 +80,8 @@ function relatorio(lista) {
   }).sort((a, b) => ['ruim', 'atencao', 'cego', 'ok'].indexOf(a.nivel) - ['ruim', 'atencao', 'cego', 'ok'].indexOf(b.nivel) || (a.x.programada ?? 8e15) - (b.x.programada ?? 8e15));
 }
 
+const movimento = x => x.vel === null ? 'velocidade sem informação' : x.vel > 0 ? 'em movimento a ' + x.vel + ' km/h' : 'parado (0 km/h)';
+
 /* Carros a caminho da coleta, do que chega primeiro ao último. */
 const aChegar = lista => lista.filter(x => x.km > 0 && x.chegada !== null).sort((a, b) => a.chegada - b.chegada);
 
@@ -122,7 +124,7 @@ function avaliar(r, idx, origens, agora, rota) {
   const p = placa(r.cavalo), o = origens[limpo(r.cod_origem)] || null;
   const x = { id: r.id, lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem), cidade: limpo(r.cidade_origem),
     data: r.data_carregamento || '', programada: dataBR(r.data_carregamento, r.eta_origem), hub: r.status || '',
-    origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '', ign: '' };
+    origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '', ign: '', vel: null };
   const v = p ? idx.get(p) : null;
   if (v) {
     x.local = v[4] || '';
@@ -131,6 +133,8 @@ function avaliar(r, idx, origens, agora, rota) {
     if (x.sinal !== null) x.idade = Math.max(0, Math.round((agora - x.sinal) / 60000));
     if (Number(v[1]) && Number(v[2])) x.pos = { lat: Number(v[1]), lng: Number(v[2]) };
   }
+  /* -1 é sem leitura no MMRisk; posição velha não diz se está andando */
+  if (v && x.idade !== null && x.idade <= CFG.SINAL_MAX_MIN && Number(v[6] ?? -1) >= 0) x.vel = Number(v[6]);
   const fim = s => (x.status = s, x);
   if (/CHEGADA NA COLETA|AGUARDANDO CARREG|COLETANDO/i.test(x.hub)) return fim('NA ORIGEM');
   if (!p) return fim('SEM PLACA');
