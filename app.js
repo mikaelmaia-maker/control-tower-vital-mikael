@@ -244,16 +244,23 @@ function lerMensagem(e) {
   if (e.origin !== location.origin || e.source !== window || e.data?.ct !== 'entra') return e;
   return { origin: e.data.de === 'hub' ? HUB : MM, data: e.data.dado, source: { closed: false, postMessage: m => window.postMessage({ ct: 'sai', dado: m }, location.origin) } };
 }
+/* um coletor antigo ainda aberto não pode apagar o que o novo trouxe (só Shopee, sem velocidade) */
+const novo = { cargas: false, kms: false };
+const antigo = d => {
+  const atual = d.tipo === 'cargas' ? !!d.cargas[0]?.cliente : d.veiculos[0]?.length > 6;
+  if (atual) novo[d.tipo] = true;
+  return !atual && novo[d.tipo];
+};
 addEventListener('message', evento => {
   const e = lerMensagem(evento);
-  if (e.origin === HUB && e.data?.tipo === 'cargas') {
+  if (e.origin === HUB && e.data?.tipo === 'cargas' && !antigo(e.data)) {
     cargas = e.data.cargas.filter(monitorar);
     viagens = e.data.viagens || [];
     hubEm = e.data.em || Date.now();
     hubJanela = e.source;
     desenhar();
     enviarBoletim();
-  } else if (e.origin === MM && e.data?.tipo === 'kms') {
+  } else if (e.origin === MM && e.data?.tipo === 'kms' && !antigo(e.data)) {
     veiculos = indexar(e.data.veiculos);
     origens = e.data.origens || {};
     mmEm = e.data.em || Date.now();
