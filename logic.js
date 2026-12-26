@@ -109,6 +109,9 @@ function importantes(lista, paradoDesde, agora) {
   return saida;
 }
 
+/* Mapa e alertas: só o que o Hubs ainda marca como programada. */
+const programada = x => /^PROGRAMAD/i.test(x.hub);
+
 const CLIENTES = { SHOPEE: 'Shopee', 'MERCADO LIVRE': 'Mercado Livre', PEGAKI: 'PegaKi' };
 const doCliente = (lista, c) => lista.filter(x => x.cliente === c);
 

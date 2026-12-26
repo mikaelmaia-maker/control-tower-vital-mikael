@@ -114,7 +114,7 @@ function desenhar() {
   /* lateral do mapa: quem ainda tem de chegar, pela hora do ETA origem (até 2 h de atraso); alertas só no botão */
   const imp = aba === 'mapa' ? urgentes().filter(i => i.x.cliente === cliente) : [];
   const motivo = new Map(imp.map(i => [i.x.id, i.texto]));
-  const lado = verImportantes ? vis.filter(x => motivo.has(x.id)) : vis.filter(x => x.motorista && x.programada >= Date.now() - 2 * 36e5);
+  const lado = verImportantes ? vis.filter(x => motivo.has(x.id)) : vis.filter(x => programada(x) && x.motorista && x.programada >= Date.now() - 2 * 36e5);
   lado.sort((a, b) => a.programada - b.programada);
   if (aba === 'mapa') pintar('#bImp', verImportantes ? '← Voltar para as chegadas' : 'Alertas importantes <b>' + imp.length + '</b>');
   if (aba === 'mapa') pintar('#lista', lado.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem"><b>${hora(x.programada)}</b>${verImportantes ? '<small class="motivo">' + motivo.get(x.id) + '</small>' : ''}${x.naOrigem || x.status === 'NA ORIGEM' ? '<small class="naorigem">Na origem' + (x.sinal ? ' · última atualização ' + hora(x.sinal) : '') + '</small>' : '<small>' + viagem(x) + '</small>'}<small>${movimento(x)}</small><small>${x.antes ? 'alterado, antes ' + x.antes + ' · ' : ''}ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
@@ -126,7 +126,7 @@ function desenhar() {
     <td>${x.km === null ? '—' : x.km.toLocaleString('pt-BR') + (x.estimado ? ' km*' : ' km')}</td><td>${dur(x.min) || '—'}</td><td>${hora(x.chegada)}</td>
     <td>${dur(x.folga) || '—'}</td><td>${x.sinal === null ? '—' : hora(x.sinal)}</td><td class="local" title="${esc(x.local)}">${esc(x.local)}</td></tr>`).join('') ||
     '<tr><td colspan="12">Nenhuma carga para os filtros atuais.</td></tr>');
-  desenharMapa(vis);
+  desenharMapa(vis.filter(programada));
 }
 
 /* Mapa: cada ponto é criado uma vez e depois só movido. Popup e zoom não se perdem. */
@@ -229,7 +229,7 @@ const INTERVALO_ALERTA = 15 * 60000;
 let verImportantes = false;
 let viagens = [], geral = [], ultimoAuto = 0;
 const paradoDesde = new Map(), sabidos = new Set();
-const urgentes = () => importantes(geral, paradoDesde, Date.now()).filter(i => !limpos.has(i.x.id));
+const urgentes = () => importantes(geral.filter(programada), paradoDesde, Date.now()).filter(i => !limpos.has(i.x.id));
 const linhaViagem = ({ x, v, nivel, folga, quem }) => ({ nivel,
   titulo: (nivel === 'ruim' ? 'CONFLITO: ainda em viagem' : nivel === 'atencao' ? 'Risco: viagem termina em cima da coleta' : 'Em viagem, não dá para confirmar') + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + (x.placa || 'sem placa'),
   texto: 'Viagem ' + v.lt + ' (' + v.status.toLowerCase() + ') até ' + (v.cidade || v.cod) + ', término previsto ' + hora(v.fim) + ' · coleta ' + x.lt + ' em ' + x.cod + ' às ' + hora(x.programada) +
@@ -247,9 +247,9 @@ function emitirAlerta(forcar) {
   if (parado && !boletim && (!mmEm && performance.now() < 90000)) return;
   /* coleta vencida há mais de um dia e aviso já limpo não voltam */
   const vale = x => !limpos.has(x.id) && (x.programada === null || x.programada > agora - 864e5);
-  const itens = parado ? [] : relatorio(lista).filter(i => vale(i.x));
+  const itens = parado ? [] : relatorio(lista.filter(programada)).filter(i => vale(i.x));
   const n = v => itens.filter(i => i.nivel === v).length;
-  const emViagem = parado ? [] : conflitosViagem(lista, viagens, origens, veiculos, agora).filter(i => !limpos.has(i.x.id));
+  const emViagem = parado ? [] : conflitosViagem(lista.filter(programada), viagens, origens, veiculos, agora).filter(i => !limpos.has(i.x.id));
   const imp = parado ? [] : urgentes(), novos = imp.filter(i => !sabidos.has(i.chave));
   imp.forEach(i => sabidos.add(i.chave));
   /* abre sozinho só com caso importante novo ou na volta dos 15 minutos */
@@ -305,10 +305,10 @@ const antigo = d => {
 addEventListener('message', evento => {
   const e = lerMensagem(evento);
   if (e.origin === HUB && e.data?.tipo === 'cargas' && !antigo(e.data)) {
-    const prazos = new Map(cargas.map(r => [r.id, r.data_carregamento + r.eta_origem]));
+    const prazos = new Map(cargas.map(r => [r.id, r.data_carregamento + r.eta_origem + r.status]));
     cargas = e.data.cargas.map(etaVigente).filter(monitorar);
     /* prazo mudou no Hubs: o relatório sai de novo na hora e o aviso limpo volta a valer */
-    const mudou = cargas.filter(r => prazos.has(r.id) && prazos.get(r.id) !== r.data_carregamento + r.eta_origem);
+    const mudou = cargas.filter(r => prazos.has(r.id) && prazos.get(r.id) !== r.data_carregamento + r.eta_origem + r.status);
     mudou.forEach(r => limpos.delete(r.id));
     viagens = e.data.viagens || [];
     hubEm = e.data.em || Date.now();
