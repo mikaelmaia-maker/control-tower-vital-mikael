@@ -43,12 +43,12 @@ function tabela() {
   return [['Situação', 'Placa', 'LT', 'Motorista', 'Origem', 'Coleta', 'Distância km', 'Chegada', 'Folga min', 'Último sinal', 'Local'],
     ...visiveis.map(x => [nomeSt(x.status), x.placa, x.lt, x.motorista, x.cod, hora(x.programada), x.km ?? '', hora(x.chegada), x.folga ?? '', hora(x.sinal), x.local])];
 }
-const nomeArquivo = () => 'control-tower-' + hojeBR();
+const nomeArquivo = () => 'control-tower-' + cliente.toLowerCase().replace(/ /g, '-') + '-' + hojeBR();
 
 /* PDF pela impressão do navegador ("Salvar como PDF"): sem biblioteca. Respeita os filtros da tela. */
 function resumoPdf() {
   const l = aChegar(visiveis);
-  $('#impressao').innerHTML = `<h1>Carros a caminho da coleta</h1><p>Vital Transporte · gerado em ${hora(Date.now())} · posição do MMRisk de ${mmEm ? hora(mmEm) : '—'} · ${l.length} carro(s)</p>
+  $('#impressao').innerHTML = `<h1>${CLIENTES[cliente]} · Carros a caminho da coleta</h1><p>Vital Transporte · gerado em ${hora(Date.now())} · posição do MMRisk de ${mmEm ? hora(mmEm) : '—'} · ${l.length} carro(s)</p>
     <table><thead><tr><th>Motorista</th><th>Placa</th><th>Local de carregamento</th><th>Faltam</th><th>Previsão</th><th>Prazo</th></tr></thead><tbody>` +
     (l.map(x => `<tr><td>${esc(x.motorista || 'Sem motorista')}</td><td>${esc(x.placa)}</td><td>${esc(x.cod)}${x.cidade ? ' · ' + esc(x.cidade) + '/' + esc(x.uf) : ''}</td><td>${kmTxt(x)}</td><td>${hora(x.chegada)}</td><td>${hora(x.programada)}</td></tr>`).join('') ||
       '<tr><td colspan="6">Nenhum carro a caminho com previsão.</td></tr>') + '</tbody></table>';

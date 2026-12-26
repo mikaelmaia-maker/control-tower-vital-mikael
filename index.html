@@ -88,6 +88,8 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
 #toast{position:fixed;right:16px;bottom:16px;z-index:2000;height:auto;max-width:420px;padding:12px 16px;text-align:left;border-color:var(--marca);box-shadow:0 12px 32px rgba(17,24,39,.2)}
 .mot{height:auto;min-height:64px}.viagem{text-align:right;font-size:12px}.mot .viagem small{max-width:none}
 #view-mapa{grid-template-columns:460px minmax(0,1fr)}@media(max-width:760px){#view-mapa{grid-template-columns:1fr}}
+#clientes{display:flex;gap:8px;flex-wrap:wrap}#clientes button{display:flex;align-items:center;gap:10px}#clientes small{font-weight:500;color:var(--sub)}#clientes button.sel{background:var(--marca);border-color:var(--marca);color:#fff}#clientes button.sel small{color:#fff}
+#view-mapa{height:calc(100vh - 240px)}@media(max-width:760px){#view-mapa{height:auto}}
 #impressao{display:none}
 @media print{@page{size:A4 landscape;margin:12mm}body{background:#fff}#app,#toast,dialog{display:none!important}#impressao{display:block}#impressao h1{font-size:16px}#impressao p{font-size:11px;color:#444;margin-bottom:8px}#impressao table{white-space:normal}#impressao th{position:static}#impressao th,#impressao td{font-size:11px;padding:4px 6px}#impressao tr{break-inside:avoid}}
 </style>
@@ -108,6 +110,7 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
 </header>
 <div class="wrap">
   <p id="aviso">Sem dados ainda. Clique em Hubs e em MMRisk, no alto à direita, e use o favorito em cada aba.</p>
+  <div id="clientes" role="group" aria-label="Cliente"></div>
   <div id="filtros">
     <input id="busca" type="search" placeholder="Buscar LT, placa, motorista, origem ou local">
     <details id="fData" class="menu"><summary>Período</summary><div class="pop periodo"><div id="atalhos"></div><div><input id="calendario" type="text" aria-label="Início e fim"></div></div></details>
@@ -161,8 +164,8 @@ th,td{padding:9px 10px;font-size:13px;vertical-align:middle}.local{max-width:260
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=22"></script>
-<script src="filtros.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="logic.js?v=23"></script>
+<script src="filtros.js?v=23"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

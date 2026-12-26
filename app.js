@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const hora = t => t === null ? '—' : new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const dur = m => m === null ? '' : (m < 0 ? '-' : '') + Math.floor(Math.abs(m) / 60) + 'h' + String(Math.abs(m) % 60).padStart(2, '0');
 
-let visiveis = [], cargas = [], veiculos = new Map(), origens = {}, lista = [], filtro = {}, sel = null, mapa, camada, hubEm = 0, mmEm = 0;
+let visiveis = [], cargas = [], veiculos = new Map(), origens = {}, lista = [], filtro = {}, sel = null, cliente = 'SHOPEE', mapa, camada, hubEm = 0, mmEm = 0;
 
 /* ---- rotas: fila de 1 por segundo com cache; só coordenadas saem do navegador ---- */
 const cache = new Map(), fila = new Map();
@@ -77,7 +77,9 @@ const corPlaca = p => `hsl(${[...p].reduce((h, c) => (h * 31 + c.charCodeAt(0)) 
 
 function desenhar() {
   const agora = Date.now();
-  lista = ordenar(conflitos(cargas.map(r => avaliar(r, veiculos, origens, agora, rota))));
+  const todas = ordenar(conflitos(cargas.map(r => avaliar(r, veiculos, origens, agora, rota))));
+  lista = doCliente(todas, cliente);
+  pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(todas, k).length}</small></button>`).join(''));
   selos();
   const base = filtrar(lista, { ...filtro, status: '' });
   const vis = filtrar(lista, filtro).filter(x => !filtro.grupo || grupoDe(x.status).id === filtro.grupo);
@@ -218,7 +220,7 @@ function emitirAlerta(forcar) {
       titulo: veredito + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + x.placa + (maisPerto ? ' · mais próximo de ' + x.cod : ''),
       texto: x.cod + ' · LT ' + x.lt + ' · prazo ' + hora(x.programada) + ' · ' + viagem(x) + ' · ' + movimento(x) + ' · ignição ' + (x.ign || 'sem informação') })));
   boletim = { em: agora, parado, linhas, graves: parado ? 1 : n('ruim') + n('atencao') + emViagem.length,
-    titulo: 'Relatório das ' + relogio(agora) + (parado ? '' : ': ' + emViagem.length + ' afetadas por viagem em andamento, ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
+    titulo: CLIENTES[cliente] + ' · Relatório das ' + relogio(agora) + (parado ? '' : ': ' + emViagem.length + ' afetadas por viagem em andamento, ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
   $('#nAlertas').textContent = boletim.graves || '';
   $('#toast').textContent = boletim.titulo;
   $('#toast').hidden = false;
@@ -276,6 +278,11 @@ function iniciar() {
   $('#acoes').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.status = b.dataset.s; filtro.grupo = ''; mostrar('cargas'); } };
   $('tbody').onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) focar(Number(tr.dataset.id)); };
   $('#lista').onclick = e => { const b = e.target.closest('button'); if (b) focar(Number(b.dataset.id)); };
+  $('#clientes').onclick = e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.c === cliente) return;
+    cliente = b.dataset.c; boletim = null; enquadrado = false; $('#nAlertas').textContent = ''; $('#toast').hidden = true;
+    limparFiltros(); emitirAlerta(true);
+  };
   $('#bNomes').onclick = e => { nomes = !nomes; e.target.classList.toggle('on', nomes); desenhar(); };
   $('#bRastro').onclick = e => { rastros = !rastros; e.target.classList.toggle('on', rastros); desenhar(); };
   $('#bTodos').onclick = () => { sel = null; enquadrado = false; desenhar(); };

@@ -80,6 +80,10 @@ function relatorio(lista) {
   }).sort((a, b) => ['ruim', 'atencao', 'cego', 'ok'].indexOf(a.nivel) - ['ruim', 'atencao', 'cego', 'ok'].indexOf(b.nivel) || (a.x.programada ?? 8e15) - (b.x.programada ?? 8e15));
 }
 
+/* um cliente por vez na tela, sem misturar; os conflitos de placa são calculados antes, entre todos */
+const CLIENTES = { SHOPEE: 'Shopee', 'MERCADO LIVRE': 'Mercado Livre', PEGAKI: 'PegaKi' };
+const doCliente = (lista, c) => lista.filter(x => x.cliente === c);
+
 const movimento = x => x.vel === null ? 'velocidade sem informação' : x.vel > 0 ? 'em movimento a ' + x.vel + ' km/h' : 'parado (0 km/h)';
 
 /* Carros a caminho da coleta, do que chega primeiro ao último. */
@@ -122,7 +126,7 @@ function conflitosViagem(lista, viagens, origens, idx, agora) {
 /* rota(de, para) devolve {km, min, estimado} ou null enquanto não calculada */
 function avaliar(r, idx, origens, agora, rota) {
   const p = placa(r.cavalo), o = origens[limpo(r.cod_origem)] || null;
-  const x = { id: r.id, lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem), cidade: limpo(r.cidade_origem),
+  const x = { id: r.id, cliente: r.cliente || 'SHOPEE', lt: r.spx_lt || '', placa: p, motorista: nome(r.motorista), cod: limpo(r.cod_origem) || 'SEM CÓDIGO', uf: limpo(r.uf_origem), cidade: limpo(r.cidade_origem),
     data: r.data_carregamento || '', programada: dataBR(r.data_carregamento, r.eta_origem), hub: r.status || '',
     origem: o, pos: null, local: '', sinal: null, idade: null, km: null, min: null, chegada: null, folga: null, estimado: false, obs: [], status: '', ign: '', vel: null };
   const v = p ? idx.get(p) : null;
