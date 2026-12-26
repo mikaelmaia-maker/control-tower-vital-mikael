@@ -167,6 +167,8 @@ function avaliar(r, idx, origens, agora, rota) {
   }
   /* -1 é sem leitura no MMRisk; posição velha não diz se está andando */
   if (v && x.idade !== null && x.idade <= CFG.SINAL_MAX_MIN && Number(v[6] ?? -1) >= 0) x.vel = Number(v[6]);
+  /* último ponto (até 24 h) dentro do raio da coleta: aparece na lateral mesmo com o sinal velho, sem mudar a situação */
+  x.naOrigem = !!(x.pos && o && x.idade !== null && x.idade <= 1440 && reta(x.pos, o) <= CFG.RAIO_ORIGEM_KM);
   const fim = s => (x.status = s, x);
   if (/CHEGADA NA COLETA|AGUARDANDO CARREG|COLETANDO/i.test(x.hub)) return fim('NA ORIGEM');
   if (!p) return fim('SEM PLACA');

@@ -114,11 +114,11 @@ function desenhar() {
   /* lateral do mapa: quem ainda tem de chegar, pela hora do ETA origem (até 2 h de atraso); alertas só no botão */
   const imp = aba === 'mapa' ? urgentes().filter(i => i.x.cliente === cliente) : [];
   const motivo = new Map(imp.map(i => [i.x.id, i.texto]));
-  const lado = verImportantes ? vis.filter(x => motivo.has(x.id)) : vis.filter(x => x.motorista && x.status !== 'NA ORIGEM' && x.programada >= Date.now() - 2 * 36e5);
+  const lado = verImportantes ? vis.filter(x => motivo.has(x.id)) : vis.filter(x => x.motorista && x.programada >= Date.now() - 2 * 36e5);
   lado.sort((a, b) => a.programada - b.programada);
   if (aba === 'mapa') pintar('#bImp', verImportantes ? '← Voltar para as chegadas' : 'Alertas importantes <b>' + imp.length + '</b>');
-  if (aba === 'mapa') pintar('#lista', lado.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem"><b>${hora(x.programada)}</b>${verImportantes ? '<small class="motivo">' + motivo.get(x.id) + '</small>' : ''}<small>${viagem(x)}</small><small>${movimento(x)}</small><small>${x.antes ? 'alterado, antes ' + x.antes + ' · ' : ''}ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
-    '<p class="corpo">' + (verImportantes ? 'Nenhum alerta importante agora.' : 'Nenhum motorista a caminho para os filtros.') + '</p>');
+  if (aba === 'mapa') pintar('#lista', lado.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem"><b>${hora(x.programada)}</b>${verImportantes ? '<small class="motivo">' + motivo.get(x.id) + '</small>' : ''}${x.naOrigem || x.status === 'NA ORIGEM' ? '<small class="naorigem">Na origem' + (x.sinal ? ' · última atualização ' + hora(x.sinal) : '') + '</small>' : '<small>' + viagem(x) + '</small>'}<small>${movimento(x)}</small><small>${x.antes ? 'alterado, antes ' + x.antes + ' · ' : ''}ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
+    '<p class="corpo">' + (verImportantes ? 'Nenhum alerta importante agora.' : 'Nenhum motorista para chegar nos filtros.') + '</p>');
 
   if (aba === 'cargas') pintar('tbody', vis.map(x => `<tr data-id="${x.id}">
     <td title="${esc(x.obs.join(' | '))}"><span class="st">${ponto(corDe(x.status))}${nomeSt(x.status)}</span></td>
