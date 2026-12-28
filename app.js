@@ -68,7 +68,8 @@ function selos() {
 const kmTxt = x => x.km === null ? 'distância indisponível' : x.km.toLocaleString('pt-BR') + ' km';
 /* Resumo de viagem usado no mapa, na lista e nos alertas. */
 const prazo = x => hora(x.programada) + (x.antes ? ' (alterado, antes ' + x.antes + ')' : '');
-const viagem = x => x.status === 'NA ORIGEM' || x.km === 0 ? 'Na origem' : x.km === null ? 'Sem previsão' : 'Faltam ' + kmTxt(x) + ' · chega ' + hora(x.chegada);
+const viagem = x => x.status === 'SEM SINAL' && x.km !== null ? 'Faltavam ' + kmTxt(x) + ' no último sinal, ' + hora(x.sinal)
+  : x.status === 'NA ORIGEM' || x.km === 0 ? 'Na origem' : x.km === null ? 'Sem previsão' : 'Faltam ' + kmTxt(x) + ' · chega ' + hora(x.chegada);
 let aba = 'geral', nomes = true, rastros = false, enquadrado = false;
 let trilhas = {};
 localStorage.removeItem('ct-trilhas'); localStorage.removeItem('ct-script'); // apaga o que versões antigas gravaram

@@ -184,7 +184,14 @@ function avaliar(r, idx, origens, agora, rota) {
   if (!p) return fim('SEM PLACA');
   if (!idx.size) return fim('AGUARDANDO MMRISK');
   if (!v) return fim('PLACA NÃO ENCONTRADA');
-  if (!x.pos || x.idade === null || x.idade > CFG.SINAL_MAX_MIN) return fim('SEM SINAL');
+  if (!x.pos || x.idade === null || x.idade > CFG.SINAL_MAX_MIN) {
+    /* último ponto (até 24 h) ainda dá a distância; sem chegada nem folga, porque pode já ter andado */
+    if (x.pos && o && x.idade !== null && x.idade <= 1440) {
+      const u = reta(x.pos, o) <= CFG.RAIO_ORIGEM_KM ? { km: 0 } : rota(x.pos, o);
+      if (u) { x.km = u.km; x.estimado = !!u.estimado; }
+    }
+    return fim('SEM SINAL');
+  }
   if (!o) return fim('SEM ORIGEM');
   if (reta(x.pos, o) <= CFG.RAIO_ORIGEM_KM) { x.km = 0; x.min = 0; return fim('NA ORIGEM'); }
   const rt = rota(x.pos, o);
