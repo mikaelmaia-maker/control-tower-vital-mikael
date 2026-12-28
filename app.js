@@ -81,6 +81,7 @@ function desenhar() {
   const agora = Date.now();
   const todas = ordenar(conflitos(cargas.map(r => avaliar(r, veiculos, origens, agora, rota))));
   geral = marcarParada(todas, paradoDesde, agora);
+  vigiar();
   lista = doCliente(todas, cliente);
   pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(todas, k).length}</small></button>`).join(''));
   selos();
@@ -287,6 +288,28 @@ function enviarBoletim() {
 }
 /* se as fontes voltam depois de um aviso de parada, o relatório sai na hora */
 const conferirAlerta = () => emitirAlerta((boletim && urgentes().some(i => !sabidos.has(i.chave))) || boletim?.parado && Date.now() - hubEm < 180000 && Date.now() - mmEm < 180000);
+
+/* ---- vigia de parada: #vigiar=LT1,LT2 no endereço; a LT fica só no navegador ---- */
+const vistos = new Set(), notificados = new Set();
+const chaveParada = x => x.id + '|' + paradoDesde.get(x.placa);
+function vigiar() {
+  const lts = (location.hash.match(/vigiar=([\w,]+)/)?.[1] || '').split(',').filter(Boolean);
+  const paradas = paradosVigiados(geral, lts).filter(x => !vistos.has(chaveParada(x)));
+  const textos = paradas.map(x => (x.motorista || x.placa) + ' está ' + movimento(x) + ' · faltam ' + kmTxt(x) + ' · coleta ' + hora(x.programada) + ' · ' + (x.local || 'local sem informação'));
+  $('#vigia').hidden = !paradas.length;
+  if (!paradas.length) return;
+  pintar('#vigia', '<b>MOTORISTA PARADO</b>' + textos.map(esc).join('<br>') + '<button data-visto>Entendi</button>');
+  paradas.forEach((x, i) => {
+    if (window.Notification?.permission !== 'granted' || notificados.has(chaveParada(x))) return;
+    notificados.add(chaveParada(x));
+    new Notification('Motorista parado', { body: textos[i], requireInteraction: true });
+  });
+}
+addEventListener('click', e => {
+  if (location.hash.includes('vigiar=') && window.Notification?.permission === 'default') Notification.requestPermission();
+  if (e.target.closest?.('[data-visto]')) { paradosVigiados(geral, geral.map(x => String(x.lt))).forEach(x => vistos.add(chaveParada(x))); $('#vigia').hidden = true; }
+});
+addEventListener('hashchange', desenhar);
 
 /* ---- coletores: o painel só aceita mensagens vindas do Hubs e do MMRisk ---- */
 const abas = {};

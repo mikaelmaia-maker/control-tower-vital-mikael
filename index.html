@@ -146,7 +146,8 @@ tbody tr:nth-child(even){background:#fafbfc}
 #ficha .ficha header{padding-top:0;padding-bottom:4px}#ficha .destaque p{padding-top:4px;padding-bottom:4px}#ficha dl{margin:6px 0 0;row-gap:1px;font-size:12px;line-height:1.35}
 .mot .naorigem{color:#0a7d0a;font-weight:600}
 #impressao{display:none}
-@media print{@page{size:A4 landscape;margin:12mm}body{background:#fff}#app,#toast,dialog{display:none!important}#impressao{display:block}#impressao h1{font-size:16px}#impressao p{font-size:11px;color:#444;margin-bottom:8px}#impressao table{white-space:normal}#impressao th{position:static}#impressao th,#impressao td{font-size:11px;padding:4px 6px}#impressao tr{break-inside:avoid}}
+#vigia{position:fixed;right:16px;bottom:16px;z-index:2001;max-width:420px;padding:14px 16px;background:#fdecec;border:2px solid #d03b3b;border-radius:10px;box-shadow:0 12px 32px rgba(17,24,39,.25)}#vigia b{display:block;color:#a32626}#vigia button{display:block;margin-top:10px}
+@media print{@page{size:A4 landscape;margin:12mm}body{background:#fff}#app,#toast,#vigia,dialog{display:none!important}#impressao{display:block}#impressao h1{font-size:16px}#impressao p{font-size:11px;color:#444;margin-bottom:8px}#impressao table{white-space:normal}#impressao th{position:static}#impressao th,#impressao td{font-size:11px;padding:4px 6px}#impressao tr{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -218,11 +219,12 @@ tbody tr:nth-child(even){background:#fafbfc}
 </div>
 <div id="impressao"></div>
 <button id="toast" hidden></button>
+<div id="vigia" role="alert" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=38"></script>
-<script src="filtros.js?v=38"></script>
-<script src="app.js?v=38"></script>
+<script src="logic.js?v=39"></script>
+<script src="filtros.js?v=39"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>

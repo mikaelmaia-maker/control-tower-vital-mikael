@@ -124,6 +124,9 @@ const marcarParada = (lista, paradoDesde, agora) => {
   return lista;
 };
 
+/* Viagens vigiadas (pela LT) paradas a caminho da origem; 5 min para não avisar em pedágio. */
+const paradosVigiados = (lista, lts) => lista.filter(x => lts.includes(String(x.lt)) && x.km > 0 && x.vel === 0 && x.paradoMin >= 5);
+
 /* Carros a caminho da coleta, do que chega primeiro ao último. */
 const aChegar = lista => lista.filter(x => x.km > 0 && x.chegada !== null).sort((a, b) => a.chegada - b.chegada);
 
