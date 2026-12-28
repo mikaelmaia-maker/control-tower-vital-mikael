@@ -115,7 +115,14 @@ const programada = x => /^PROGRAMAD/i.test(x.hub);
 const CLIENTES = { SHOPEE: 'Shopee', 'MERCADO LIVRE': 'Mercado Livre', PEGAKI: 'PegaKi' };
 const doCliente = (lista, c) => lista.filter(x => x.cliente === c);
 
-const movimento = x => x.vel === null ? 'velocidade sem informação' : x.vel > 0 ? 'em movimento a ' + x.vel + ' km/h' : 'parado (0 km/h)';
+/* paradoMin conta desde que o painel viu o caminhão a 0 km/h (some ao recarregar), por isso "pelo menos" */
+const movimento = x => x.vel === null ? 'velocidade sem informação' : x.vel > 0 ? 'em movimento a ' + x.vel + ' km/h'
+  : x.paradoMin >= 1 ? 'parado há pelo menos ' + (x.paradoMin < 60 ? x.paradoMin + ' min' : Math.floor(x.paradoMin / 60) + 'h' + String(x.paradoMin % 60).padStart(2, '0')) + ' (0 km/h)' : 'parado (0 km/h)';
+/* só quem está a caminho da origem (ainda faltam km) ganha o tempo parado */
+const marcarParada = (lista, paradoDesde, agora) => {
+  for (const x of lista) x.paradoMin = x.km > 0 && x.vel === 0 && paradoDesde.has(x.placa) ? Math.floor((agora - paradoDesde.get(x.placa)) / 60000) : 0;
+  return lista;
+};
 
 /* Carros a caminho da coleta, do que chega primeiro ao último. */
 const aChegar = lista => lista.filter(x => x.km > 0 && x.chegada !== null).sort((a, b) => a.chegada - b.chegada);

@@ -79,7 +79,7 @@ const corPlaca = p => `hsl(${[...p].reduce((h, c) => (h * 31 + c.charCodeAt(0)) 
 function desenhar() {
   const agora = Date.now();
   const todas = ordenar(conflitos(cargas.map(r => avaliar(r, veiculos, origens, agora, rota))));
-  geral = todas;
+  geral = marcarParada(todas, paradoDesde, agora);
   lista = doCliente(todas, cliente);
   pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(todas, k).length}</small></button>`).join(''));
   selos();
