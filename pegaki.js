@@ -49,6 +49,9 @@ function avaliarPegaki(rotas, idx, agora, rota) {
       if (!fotos.has(p)) fotos.set(p, { pos: { lat: Number(v[1]), lng: Number(v[2]) }, sinal: dataBR(v[3]), em: agora });
       const f = fotos.get(p), velho = f.sinal === null || f.em - f.sinal > CFG.SINAL_MAX_MIN * 60000;
       x.sinal = f.sinal;
+      /* a Torre ainda diz que está na coleta, mas o caminhão já se afastou dela */
+      const coleta = PEGAKI_DESTINOS[semAcento(r.cidade_origem)];
+      const naEstrada = !!coleta && /CHEGADA NA COLETA|AGUARDANDO CARREG|COLETANDO/i.test(x.hub) && reta(f.pos, coleta) > 10;
       if (reta(f.pos, d) <= CFG.RAIO_ORIGEM_KM) { x.km = 0; x.situacao = velho ? 'No destino (sinal antigo)' : 'No destino'; }
       else {
         const t = rota(f.pos, d);
@@ -56,17 +59,17 @@ function avaliarPegaki(rotas, idx, agora, rota) {
         else {
           x.km = t.km; x.estimado = !!t.estimado;
           if (velho) x.situacao = 'Sinal antigo';
-          else if (/VIAGEM/i.test(x.hub)) { x.chegada = f.em + t.min * CFG.FATOR_CARRETA * 60000; x.situacao = prazo === null ? 'A caminho' : x.chegada > prazo ? 'Vai atrasar' : 'No prazo'; }
-          else x.situacao = 'Ainda não saiu';
+          else if (/VIAGEM/i.test(x.hub) || naEstrada) { x.chegada = f.em + t.min * CFG.FATOR_CARRETA * 60000; x.situacao = (naEstrada ? 'Já saiu (atualizar a Torre) · ' : '') + (prazo === null ? 'A caminho' : x.chegada > prazo ? 'Vai atrasar' : 'No prazo'); }
+          else x.situacao = /PROGRAMAD/i.test(x.hub) ? 'Programada' : 'Na coleta';
         }
       }
     }
     return x;
   }).sort((a, b) => peso(a.hub) - peso(b.hub) || (a.saida ?? 0) - (b.saida ?? 0));
 }
-const CORES_PEGAKI = { 'No prazo': '#0ca30c', 'No destino': '#0ca30c', 'A caminho': '#2563eb', 'Vai atrasar': '#d03b3b', 'Ainda não saiu': '#64707d', 'Calculando': '#64707d' };
+const CORES_PEGAKI = { 'No prazo': '#0ca30c', 'No destino': '#0ca30c', 'A caminho': '#2563eb', 'Vai atrasar': '#d03b3b', 'Programada': '#64707d', 'Na coleta': '#64707d', 'Calculando': '#64707d' };
 function quadroPegaki(l) {
-  const linha = x => `<tr><td><span class="st">${ponto(CORES_PEGAKI[x.situacao] || '#ec835a')}${esc(x.situacao)}</span></td><td><b>${esc(x.motorista || '—')}</b></td><td>${esc(x.placa || '—')}</td><td>${esc(nomeSt(x.hub))}</td><td>${esc(x.origem || '—')}</td>
+  const linha = x => `<tr><td><span class="st">${ponto(CORES_PEGAKI[x.situacao.split(' · ').pop()] || '#ec835a')}${esc(x.situacao)}</span></td><td><b>${esc(x.motorista || '—')}</b></td><td>${esc(x.placa || '—')}</td><td>${esc(nomeSt(x.hub))}</td><td>${esc(x.origem || '—')}</td>
     <td title="${esc(x.end)}"><b>${esc(x.destino || '—')}</b><small>${esc(x.end || 'endereço não cadastrado')}</small></td><td><b>${x.km === null ? '—' : x.km === 0 ? 'no local' : x.km.toLocaleString('pt-BR') + (x.estimado ? ' km*' : ' km')}</b></td><td>${hora(x.chegada)}</td><td>${hora(x.prazo)}</td><td>${hora(x.sinal)}</td></tr>`;
   return `<h2>PegaKi · distância até o destino<small>${pegakiEm ? 'calculado às ' + relogio(pegakiEm).slice(0, 5) + ' · próxima às ' + relogio(pegakiEm + PEGAKI_MIN * 60000).slice(0, 5) : 'aguardando MMRisk'}</small></h2>
     <div class="rolar"><table><thead><tr><th>Situação</th><th>Motorista</th><th>Placa</th><th>Status</th><th>Origem</th><th>Destino</th><th>Faltam</th><th>Chegada prevista</th><th>Prazo no destino</th><th>Sinal</th></tr></thead><tbody>${l.map(linha).join('') || '<tr><td colspan="10">Nenhuma rota da PegaKi em aberto.</td></tr>'}</tbody></table></div>`;
