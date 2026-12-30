@@ -1,4 +1,4 @@
-/* PegaKi: visão DESTINO, em teste. Usa as mesmas telas da origem, medindo até a entrega.
+/* Visão DESTINO de todos os clientes. Usa as mesmas telas da origem, medindo até a entrega. As siglas da Shopee e do Mercado Livre estão em destinos.js.
    Pontos: endereços de destino informados pela operação em 29/12/2026 (Google Maps). */
 const PEGAKI_DESTINOS = {
   'GUARULHOS 2': { lat: -23.4677768, lng: -46.4542293, end: 'R. Concretex, 800 - Cumbica, Guarulhos/SP', rotulo: 'GLP II' },
@@ -25,10 +25,28 @@ function destinoPegaki(r) {
 }
 /* sem código de origem, a rota é identificada pela cidade; sem LT, pelo número que a Torre mostra */
 const comOrigemPegaki = r => r.cliente === 'PEGAKI' ? { ...r, spx_lt: r.spx_lt || String(r.id), cod_origem: r.cod_origem || (r.cidade_origem ? 'PEGAKI ' + limpo(r.cidade_origem) : '') } : r;
-const abertaPegaki = r => r.cliente === 'PEGAKI' && !r.arquivada && !r.dt_entrega_real && !/CANCEL|FINALIZ|NO SHOW|INFRUT/i.test(r.status || '');
+const abertaDestino = r => !r.arquivada && !r.dt_entrega_real && !/CANCEL|FINALIZ|NO SHOW|INFRUT/i.test(r.status || '');
 
 /* pontos de chegada com o nome que aparece na tela */
-const PONTOS_DESTINO = Object.fromEntries(Object.entries(PEGAKI_DESTINOS).map(([k, d]) => [d.rotulo || k, d]));
+const PONTOS_DESTINO = { ...DESTINOS, ...Object.fromEntries(Object.entries(PEGAKI_DESTINOS).map(([k, d]) => [d.rotulo || k, d])) };
+/* a Torre às vezes escreve duas siglas no mesmo campo: "FMH-SAO-31 | SOC-SP7" */
+const siglas = v => limpo(v).split(/\s*\|\s*|\s+-\s+/).filter(Boolean);
+
+/* Paradas depois da coleta, na ordem, com o previsto e o realizado da base do cliente. Coleta extra vem antes das entregas. */
+function paradasDe(r) {
+  if (r.cliente === 'PEGAKI') return null;
+  const trechos = [...(r.andamento || [])].sort((a, b) => (a.seq || 0) - (b.seq || 0)), torre = siglas(r.cod_destino).filter((c, i, l) => !DESTINOS[c] || l.findIndex(o => DESTINOS[o]?.lat === DESTINOS[c].lat && DESTINOS[o].lng === DESTINOS[c].lng) === i);
+  const lista = [...new Set([...trechos.map(t => limpo(t.origem)).filter(c => c && c !== limpo(r.cod_origem)), ...trechos.map(t => limpo(t.destino)).filter(Boolean)])];
+  const codigos = torre.length && !torre.some(c => lista.includes(c)) ? torre : lista.length ? lista : torre;
+  return codigos.map(cod => {
+    const m = trechos.map(t => limpo(t.destino) === cod ? t.marcos?.ETA_DESTINO : limpo(t.origem) === cod ? t.marcos?.ETA_ORIGEM : null).filter(Boolean);
+    const data = k => { const t = Date.parse(m.find(x => x[k])?.[k] ?? ''); return Number.isNaN(t) ? null : t; };
+    return { cod, previsto: data('previsto'), chegou: data('realizado') !== null };
+  });
+}
+/* a próxima parada é a seguinte à última em que ele já chegou */
+const paradaAtual = l => Math.min(l.reduce((u, p, i) => p.chegou ? i : u, -1) + 1, l.length - 1);
+
 function prazoDestino(r) {
   if (!r.eta_destino) return null;
   if (r.dt_eta_destino) return dataBR(String(r.dt_eta_destino).slice(0, 10), r.eta_destino);
@@ -36,18 +54,28 @@ function prazoDestino(r) {
   return t !== null && saida !== null && t <= saida ? t + 864e5 : t;
 }
 /* Mesmo formato de avaliar(): "origem", "cod" e "programada" passam a ser o ponto, o nome e o prazo do destino. */
-function avaliarDestino(r, idx, agora, rota) {
-  const k = destinoPegaki(r), nomeD = k ? PEGAKI_DESTINOS[k].rotulo || k : limpo(r.cidade_destino) || 'SEM DESTINO';
-  const t = prazoDestino(r), br = t === null ? '' : new Date(t - 3 * 36e5).toISOString();
-  const x = avaliar({ ...r, cod_origem: nomeD, cidade_origem: r.cidade_destino, uf_origem: r.uf_destino, status: 'PROGRAMADA', eta_antes: '', confirmacao: '',
-    data_carregamento: br ? br.slice(0, 10) : r.data_carregamento, eta_origem: br ? br.slice(11, 19) : null }, idx, PONTOS_DESTINO, agora, rota);
-  const coleta = PEGAKI_DESTINOS[semAcento(r.cidade_origem)], hub = r.status || '';
+function avaliarDestino(r, idx, origens, agora, rota) {
+  const doPegaki = r.cliente === 'PEGAKI', k = doPegaki ? destinoPegaki(r) : null, n = r.paradas?.length ? paradaAtual(r.paradas) : -1, p = r.paradas?.[n];
+  const nomeD = doPegaki ? (k ? PEGAKI_DESTINOS[k].rotulo || k : limpo(r.cidade_destino) || 'SEM DESTINO') : p?.cod || 'SEM DESTINO';
+  const t = p?.previsto ?? prazoDestino(r), br = t === null ? '' : new Date(t - 3 * 36e5).toISOString(), hub = r.status || '';
+  const carga = { ...r, cod_origem: nomeD, cidade_origem: r.cidade_destino, uf_origem: r.uf_destino, status: 'PROGRAMADA', eta_antes: '', confirmacao: '',
+    data_carregamento: br ? br.slice(0, 10) : r.data_carregamento, eta_origem: br ? br.slice(11, 19) : null };
+  /* sem pedir rota: antes de sair, a distância até o destino não diz nada */
+  let x = avaliar(carga, idx, PONTOS_DESTINO, agora, () => null);
+  const fresco = !!x.pos && x.idade !== null && x.idade <= CFG.SINAL_MAX_MIN;
+  const coleta = doPegaki ? PEGAKI_DESTINOS[semAcento(r.cidade_origem)] : DESTINOS[limpo(r.cod_origem)] || origens[r.cod_origem];
   /* a Torre ainda diz que está na coleta, mas o caminhão já se afastou dela */
-  const saiu = !!(coleta && x.pos && x.idade !== null && x.idade <= CFG.SINAL_MAX_MIN) && /CHEGADA NA COLETA|AGUARDANDO CARREG|COLETANDO/i.test(hub) && reta(x.pos, coleta) > 10;
+  const saiu = !!coleta && fresco && /CHEGADA NA COLETA|AGUARDANDO CARREG|COLETANDO/i.test(hub) && reta(x.pos, coleta) > 10;
+  const descarga = /DESCAR/i.test(hub), emRota = saiu || descarga || /VIAGEM/i.test(hub);
+  if (emRota) x = avaliar(carga, idx, PONTOS_DESTINO, agora, rota);
+  const longe = descarga && fresco && !!x.origem && reta(x.pos, x.origem) > 10;
   /* id negativo: aviso limpo ou carga aberta no destino não mexe com a mesma rota na origem */
-  Object.assign(x, { id: -r.id, hub, de: limpo(r.cidade_origem), end: k ? PEGAKI_DESTINOS[k].end : '', emRota: saiu || /VIAGEM|DESCAR/i.test(hub), aviso: saiu ? 'Já saiu: atualizar a Torre' : '' });
+  Object.assign(x, { id: -r.id, hub, emRota, de: doPegaki ? limpo(r.cidade_origem) : limpo(r.cod_origem), end: PONTOS_DESTINO[nomeD]?.end || '',
+    parada: r.paradas?.length > 1 ? 'parada ' + (n + 1) + ' de ' + r.paradas.length + (n + 1 < r.paradas.length ? ', depois ' + r.paradas.slice(n + 1).map(q => q.cod).join(' e ') : '') : '',
+    aviso: saiu ? 'Já saiu: atualizar a Torre' : longe ? 'Torre diz descarga, mas está longe' : '' });
   if (saiu) x.obs.push('A Torre ainda mostra "' + hub + '", mas o caminhão já saiu da coleta');
-  if (/DESCAR/i.test(hub)) x.status = 'NA ORIGEM';
-  else if (!x.emRota && !['SEM PLACA', 'SEM ORIGEM'].includes(x.status)) { x.status = 'AGUARDANDO SAÍDA'; x.chegada = x.folga = x.min = null; x.naOrigem = false; }
+  if (longe) x.obs.push('A Torre mostra "' + hub + '", mas o caminhão está a mais de 10 km do destino');
+  if (descarga && !longe) x.status = 'NA ORIGEM';
+  else if (!emRota && !['SEM PLACA', 'SEM ORIGEM'].includes(x.status)) { x.status = 'AGUARDANDO SAÍDA'; x.km = x.chegada = x.folga = x.min = null; x.naOrigem = false; }
   return x;
 }

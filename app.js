@@ -79,10 +79,10 @@ const kmTxt = x => x.km === null ? 'distância indisponível' : x.km.toLocaleStr
 const prazo = x => hora(x.programada) + (x.antes ? ' (alterado, antes ' + x.antes + ')' : '');
 const viagem = x => x.status === 'SEM SINAL' && x.km !== null ? 'Faltavam ' + kmTxt(x) + ' no último sinal, ' + hora(x.sinal)
   : x.status === 'NA ORIGEM' || x.km === 0 ? 'Na origem' : x.km === null ? 'Sem previsão' : 'Faltam ' + kmTxt(x) + ' · chega ' + hora(x.chegada);
-/* origem: caminho até a coleta; destino: caminho até a entrega (em teste com a PegaKi). As telas são as mesmas. ?visao=destino abre direto */
-let visao = 'origem', clienteOrigem = 'SHOPEE';
+/* origem: caminho até a coleta; destino: caminho até a entrega. As telas são as mesmas. ?visao=destino abre direto */
+let visao = 'origem';
 const noDestino = () => visao === 'destino';
-const TROCAS = [[/Cadastrar coordenada da origem/g, 'Cadastrar endereço do destino'], [/Confirmar saída do motorista/g, 'Acompanhar o motorista de perto'], [/Sem origem/g, 'Destino sem endereço'], [/ETA origem/g, 'prazo no destino'],
+const TROCAS = [[/Cadastrar coordenada da origem/g, 'Cadastrar endereço do destino'], [/Confirmar saída do motorista/g, 'Acompanhar o motorista de perto'], [/Sem origem/g, 'Destino sem endereço'], [/sem origem/g, 'destino sem endereço'], [/ETA origem/g, 'prazo no destino'],
   [/coletam em/g, 'chegam em'], [/Coletas (por|do)/g, 'Chegadas $1'], [/Sem coletas/g, 'Sem chegadas'], [/a caminho da coleta/g, 'a caminho do destino'], [/Local de carregamento/g, 'Destino'], [/Cargas por origem/g, 'Cargas por destino'], [/<dt>Coleta<\/dt>/g, '<dt>Destino</dt>'],
   [/\bna origem\b/g, 'no destino'], [/\bNa origem\b/g, 'No destino'], [/\bda origem\b/g, 'do destino'], [/ · coleta /g, ' · prazo ']];
 /* mesmo texto das telas da origem, dito para o destino */
@@ -91,7 +91,6 @@ const tx = s => noDestino() ? TROCAS.reduce((t, [de, para]) => t.replace(de, par
 const conta = x => noDestino() ? x.emRota : programada(x);
 function trocarVisao(v) {
   if (v === visao) return;
-  if (v === 'destino') { clienteOrigem = cliente; cliente = 'PEGAKI'; } else cliente = clienteOrigem;
   visao = v; sel = null; boletim = null; enquadrado = false; verImportantes = false;
   $('#nAlertas').textContent = ''; $('#toast').hidden = true;
   for (const b of $('#visoes').children) b.classList.toggle('sel', b.dataset.visao === v);
@@ -116,11 +115,10 @@ function desenhar() {
   const todas = ordenar(conflitos(cargas.map(r => avaliar(r, veiculos, origens, agora, rota))));
   geral = marcarParada(todas, paradoDesde, agora);
   vigiar();
-  if (noDestino()) {
-    lista = geral = marcarParada(ordenar(pegaki.map(r => avaliarDestino(r, veiculos, agora, rota))), paradoDesde, agora);
-  } else lista = doCliente(todas, cliente);
-  if (noDestino()) pintar('#clientes', '<button class="sel">PegaKi<small>' + lista.length + '</small></button><em class="teste">destino em teste com a PegaKi</em>');
-  else pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(todas, k).length}</small></button>`).join(''));
+  if (noDestino()) geral = marcarParada(ordenar(destinos.map(r => avaliarDestino(r, veiculos, origens, agora, rota))), paradoDesde, agora);
+  const daVisao = noDestino() ? geral : todas;
+  lista = doCliente(daVisao, cliente);
+  pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(daVisao, k).length}</small></button>`).join(''));
   selos();
   const base = filtrar(lista, { ...filtro, status: '' });
   const vis = filtrar(lista, filtro).filter(x => !filtro.grupo || grupoDe(x.status).id === filtro.grupo);
@@ -161,7 +159,7 @@ function desenhar() {
 
   if (aba === 'cargas') pintar('#view-cargas tbody', vis.map(x => `<tr data-id="${x.id}">
     <td title="${esc(x.obs.join(' | '))}"><span class="st">${ponto(corDe(x.status))}${nomeSt(x.status)}</span>${x.aviso ? '<small class="nota">' + esc(x.aviso) + '</small>' : ''}</td>
-    <td><b>${esc(x.placa || '—')}</b></td><td>${esc(x.lt)}</td><td>${esc(x.motorista || '—')}</td><td title="${esc(x.end || '')}">${esc(x.cod)}${x.de ? '<small class="nota">vem de ' + esc(x.de) + '</small>' : ''}</td><td title="${esc(prazo(x))}">${hora(x.programada)}${x.antes ? ' *' : ''}</td>
+    <td><b>${esc(x.placa || '—')}</b></td><td>${esc(x.lt)}</td><td>${esc(x.motorista || '—')}</td><td title="${esc(x.end || '')}">${esc(x.cod)}${x.de ? '<small class="nota">vem de ' + esc(x.de) + (x.parada ? ' · ' + esc(x.parada) : '') + '</small>' : ''}</td><td title="${esc(prazo(x))}">${hora(x.programada)}${x.antes ? ' *' : ''}</td>
     <td>${x.km === null ? '—' : x.km.toLocaleString('pt-BR') + (x.estimado ? ' km*' : ' km')}</td><td>${dur(x.min) || '—'}</td><td>${hora(x.chegada)}</td>
     <td>${dur(x.folga) || '—'}</td><td>${x.sinal === null ? '—' : hora(x.sinal)}</td><td class="local" title="${esc(x.local)}">${esc(x.local)}</td></tr>`).join('') ||
     '<tr><td colspan="12">Nenhuma carga para os filtros atuais.</td></tr>');
@@ -183,7 +181,7 @@ function fichaDe(x) {
   const linhaDado = (rotulo, valor) => `<dt>${rotulo}</dt><dd>${valor}</dd>`;
   return `<div class="ficha" style="--c:${cor}"><header><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${nomeSt(x.status)}</small></header>
       <div class="destaque"><p><b>${x.km === null ? '—' : esc(kmTxt(x))}</b>faltam</p><p><b>${x.status === 'NA ORIGEM' ? 'na origem' : hora(x.chegada)}</b>chegada prevista</p><p><b>${hora(x.programada)}</b>${x.antes ? 'ETA origem · antes ' + x.antes : 'ETA origem'}</p></div>
-      <dl>${linhaDado('Coleta', esc(x.cod))}${linhaDado('Folga', dur(x.folga) || '—')}${linhaDado('Movimento', movimento(x))}${linhaDado('Ignição', x.ign || 'sem informação')}${linhaDado('Sinal', hora(x.sinal))}${linhaDado('Local', esc(x.local) || '—')}</dl></div>`;
+      <dl>${linhaDado('Coleta', esc(x.cod))}${x.end ? linhaDado('Endereço', esc(x.end)) : ''}${x.parada ? linhaDado('Rota', esc(x.parada)) : ''}${linhaDado('Folga', dur(x.folga) || '—')}${linhaDado('Movimento', movimento(x))}${linhaDado('Ignição', x.ign || 'sem informação')}${linhaDado('Sinal', hora(x.sinal))}${linhaDado('Local', esc(x.local) || '—')}</dl></div>`;
 }
 /* Traçado pelas ruas a partir de onde o caminhão está: o trecho já percorrido sai da linha. Sem traçado, volta a reta. */
 function caminho(x) {
@@ -228,7 +226,7 @@ function desenharMapa(vis) {
         l => l.setLatLngs(via));
     }
     const quem = (x.motorista || x.placa).split(' ')[0];
-    const onde = x.status === 'NA ORIGEM' ? tx('na origem') : x.km === null ? nomeSt(x.status).toLowerCase() : Math.round(x.km).toLocaleString('pt-BR') + ' km';
+    const onde = x.status === 'NA ORIGEM' ? tx('na origem') : x.km === null ? tx(nomeSt(x.status).toLowerCase()) : Math.round(x.km).toLocaleString('pt-BR') + ' km';
     const html = `<div class="truck ${forte ? 'forte' : ''}" style="--c:${cor}"><i class="${x.vel > 0 ? 'anda' : ''}">${x.vel > 0 ? x.vel : x.vel === 0 ? 'P' : '?'}</i>${nomes || forte ? `<span><b>${esc(quem)}</b> ${esc(onde)}</span>` : ''}</div>`;
     marca('v' + x.placa, '', () => {
       const m = L.marker(x.pos, { icon: icone(html, 'pino'), zIndexOffset: forte ? 1000 : 0 }).on('click', () => { sel = m.carga; desenhar(); });
@@ -279,7 +277,7 @@ function focar(id) {
 /* ---- alertas a cada 15 minutos, mostrados aqui e dentro do Hubs ---- */
 const INTERVALO_ALERTA = 15 * 60000;
 let verImportantes = false;
-let pegaki = [], viagens = [], geral = [], ultimoAuto = 0;
+let destinos = [], viagens = [], geral = [], ultimoAuto = 0;
 const paradoDesde = new Map(), sabidos = new Set();
 const urgentes = () => importantes(geral.filter(conta), paradoDesde, Date.now()).filter(i => !limpos.has(i.x.id));
 const linhaViagem = ({ x, v, nivel, folga, quem }) => ({ nivel,
@@ -380,9 +378,9 @@ addEventListener('message', evento => {
   const e = lerMensagem(evento);
   if (e.origin === HUB && e.data?.tipo === 'cargas' && !antigo(e.data)) {
     const prazos = new Map(cargas.map(r => [r.id, r.data_carregamento + r.eta_origem + r.status]));
-    const rotas = e.data.cargas.map(etaVigente).map(comOrigemPegaki);
+    const rotas = e.data.cargas.map(r => ({ ...comOrigemPegaki(etaVigente(r)), paradas: paradasDe(r) }));
     cargas = rotas.filter(monitorar);
-    pegaki = rotas.filter(abertaPegaki);
+    destinos = rotas.filter(abertaDestino);
     /* prazo mudou no Hubs: o relatório sai de novo na hora e o aviso limpo volta a valer */
     const mudou = cargas.filter(r => prazos.has(r.id) && prazos.get(r.id) !== r.data_carregamento + r.eta_origem + r.status);
     mudou.forEach(r => limpos.delete(r.id));
@@ -397,7 +395,7 @@ addEventListener('message', evento => {
     origens = e.data.origens || {};
     mmEm = e.data.em || Date.now();
     for (const [p, v] of veiculos) if (Number(v[6]) === 0 && v.length > 6) { if (!paradoDesde.has(p)) paradoDesde.set(p, mmEm); } else paradoDesde.delete(p);
-    rastrear(trilhas, veiculos, cargas.concat(pegaki).map(r => placa(r.cavalo)).filter(Boolean), mmEm);
+    rastrear(trilhas, veiculos, cargas.concat(destinos).map(r => placa(r.cavalo)).filter(Boolean), mmEm);
     desenhar();
   }
 });
