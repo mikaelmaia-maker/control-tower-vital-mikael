@@ -1,6 +1,6 @@
 /* Regras do painel. Funções puras: sem tela e sem rede. */
 const CFG = { SINAL_MAX_MIN: 60, FOLGA_RISCO_MIN: 60, FATOR_CARRETA: 1.25, RAIO_ORIGEM_KM: 0.5, ANTECEDENCIA_MIN: 30, VEL_MEDIA_KMH: 55 };
-const ORDEM = ['CONFLITO', 'ATRASADO', 'EM RISCO', 'SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM PLACA', 'SEM ORIGEM', 'AGUARDANDO MMRISK', 'CALCULANDO', 'SEM HORÁRIO', 'NO PRAZO', 'NA ORIGEM'];
+const ORDEM = ['CONFLITO', 'ATRASADO', 'EM RISCO', 'SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM PLACA', 'SEM ORIGEM', 'AGUARDANDO MMRISK', 'CALCULANDO', 'SEM HORÁRIO', 'NO PRAZO', 'NA ORIGEM', 'AGUARDANDO SAÍDA'];
 
 /* Visão gerencial: cinco grupos e a ação que cada situação pede. */
 const GRUPOS = [
@@ -8,7 +8,7 @@ const GRUPOS = [
   { id: 'atencao', nome: 'Podem atrasar', icone: '◆', cor: '#fab219', st: ['EM RISCO'] },
   { id: 'cego', nome: 'Sem localização', icone: '●', cor: '#ec835a', st: ['SEM SINAL', 'PLACA NÃO ENCONTRADA', 'SEM ORIGEM'] },
   { id: 'veiculo', nome: 'Sem veículo', icone: '■', cor: '#7c6bc4', st: ['SEM PLACA'] },
-  { id: 'espera', nome: 'Aguardando dado', icone: '○', cor: '#9aa3a0', st: ['AGUARDANDO MMRISK', 'CALCULANDO', 'SEM HORÁRIO'] },
+  { id: 'espera', nome: 'Aguardando dado', icone: '○', cor: '#9aa3a0', st: ['AGUARDANDO MMRISK', 'CALCULANDO', 'SEM HORÁRIO', 'AGUARDANDO SAÍDA'] },
   { id: 'ok', nome: 'No prazo', icone: '✔', cor: '#0ca30c', st: ['NO PRAZO', 'NA ORIGEM'] }
 ];
 const grupoDe = s => GRUPOS.find(g => g.st.includes(s));

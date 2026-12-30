@@ -49,6 +49,7 @@ async function proximaRota() {
 /* Só toca na tela o que mudou: atualização sem piscar. */
 const pintado = new Map();
 function pintar(sel, html) {
+  html = tx(html);
   if (pintado.get(sel) === html) return;
   pintado.set(sel, html);
   $(sel).innerHTML = html;
@@ -78,13 +79,30 @@ const kmTxt = x => x.km === null ? 'distância indisponível' : x.km.toLocaleStr
 const prazo = x => hora(x.programada) + (x.antes ? ' (alterado, antes ' + x.antes + ')' : '');
 const viagem = x => x.status === 'SEM SINAL' && x.km !== null ? 'Faltavam ' + kmTxt(x) + ' no último sinal, ' + hora(x.sinal)
   : x.status === 'NA ORIGEM' || x.km === 0 ? 'Na origem' : x.km === null ? 'Sem previsão' : 'Faltam ' + kmTxt(x) + ' · chega ' + hora(x.chegada);
-/* origem: caminho até a coleta; destino: caminho até a entrega (em teste com a PegaKi). ?visao=destino abre direto */
-let visao = new URLSearchParams(location.search).get('visao') === 'destino' ? 'destino' : 'origem';
+/* origem: caminho até a coleta; destino: caminho até a entrega (em teste com a PegaKi). As telas são as mesmas. ?visao=destino abre direto */
+let visao = 'origem', clienteOrigem = 'SHOPEE';
+const noDestino = () => visao === 'destino';
+const TROCAS = [[/Cadastrar coordenada da origem/g, 'Cadastrar endereço do destino'], [/Confirmar saída do motorista/g, 'Acompanhar o motorista de perto'], [/Sem origem/g, 'Destino sem endereço'], [/ETA origem/g, 'prazo no destino'],
+  [/coletam em/g, 'chegam em'], [/Coletas (por|do)/g, 'Chegadas $1'], [/Sem coletas/g, 'Sem chegadas'], [/a caminho da coleta/g, 'a caminho do destino'], [/Local de carregamento/g, 'Destino'], [/Cargas por origem/g, 'Cargas por destino'], [/<dt>Coleta<\/dt>/g, '<dt>Destino</dt>'],
+  [/\bna origem\b/g, 'no destino'], [/\bNa origem\b/g, 'No destino'], [/\bda origem\b/g, 'do destino'], [/ · coleta /g, ' · prazo ']];
+/* mesmo texto das telas da origem, dito para o destino */
+const tx = s => noDestino() ? TROCAS.reduce((t, [de, para]) => t.replace(de, para), String(s)) : String(s);
+/* quem conta no mapa e nos alertas: na origem, o que está programado; no destino, quem já está na estrada */
+const conta = x => noDestino() ? x.emRota : programada(x);
 function trocarVisao(v) {
-  visao = v;
-  document.body.classList.toggle('destino', v === 'destino');
-  $('#view-destino').hidden = v !== 'destino';
+  if (v === visao) return;
+  if (v === 'destino') { clienteOrigem = cliente; cliente = 'PEGAKI'; } else cliente = clienteOrigem;
+  visao = v; sel = null; boletim = null; enquadrado = false; verImportantes = false;
+  $('#nAlertas').textContent = ''; $('#toast').hidden = true;
   for (const b of $('#visoes').children) b.classList.toggle('sel', b.dataset.visao === v);
+  const d = noDestino();
+  LISTAS.cod[0] = d ? 'Destino' : 'Origem';
+  $('#f-cod input').placeholder = d ? 'Pesquisar destino' : 'Pesquisar origem';
+  $('#busca').placeholder = 'Buscar LT, placa, motorista, ' + (d ? 'destino' : 'origem') + ' ou local';
+  $('#tOrigem').textContent = d ? 'Cargas por destino' : 'Cargas por origem';
+  $('#cOrigem').textContent = d ? 'Destino' : 'Origem';
+  $('#cColeta').textContent = d ? 'Prazo' : 'Coleta';
+  limparFiltros(); emitirAlerta(true);
 }
 let aba = 'geral', nomes = true, rastros = false, enquadrado = false;
 let trilhas = {};
@@ -98,15 +116,12 @@ function desenhar() {
   const todas = ordenar(conflitos(cargas.map(r => avaliar(r, veiculos, origens, agora, rota))));
   geral = marcarParada(todas, paradoDesde, agora);
   vigiar();
-  lista = doCliente(todas, cliente);
-  pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(todas, k).length}</small></button>`).join(''));
+  if (noDestino()) {
+    lista = geral = marcarParada(ordenar(pegaki.map(r => avaliarDestino(r, veiculos, agora, rota))), paradoDesde, agora);
+  } else lista = doCliente(todas, cliente);
+  if (noDestino()) pintar('#clientes', '<button class="sel">PegaKi<small>' + lista.length + '</small></button><em class="teste">destino em teste com a PegaKi</em>');
+  else pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(todas, k).length}</small></button>`).join(''));
   selos();
-  if (visao === 'destino') {
-    const d = avaliarPegaki(pegaki, veiculos, agora, rota);
-    pintar('#topo-destino', resumoDestino(d));
-    pintar('#pegaki', quadroPegaki(d));
-    return;
-  }
   const base = filtrar(lista, { ...filtro, status: '' });
   const vis = filtrar(lista, filtro).filter(x => !filtro.grupo || grupoDe(x.status).id === filtro.grupo);
   visiveis = vis;
@@ -138,19 +153,19 @@ function desenhar() {
   /* lateral do mapa: quem ainda tem de chegar, pela hora do ETA origem (até 2 h de atraso); alertas só no botão */
   const imp = aba === 'mapa' ? urgentes().filter(i => i.x.cliente === cliente) : [];
   const motivo = new Map(imp.map(i => [i.x.id, i.texto]));
-  const lado = verImportantes ? vis.filter(x => motivo.has(x.id)) : vis.filter(x => programada(x) && x.motorista && x.programada >= Date.now() - 2 * 36e5);
-  lado.sort((a, b) => a.programada - b.programada);
+  const lado = verImportantes ? vis.filter(x => motivo.has(x.id)) : vis.filter(x => conta(x) && x.motorista && (noDestino() || x.programada >= Date.now() - 2 * 36e5));
+  lado.sort((a, b) => (a.programada ?? 8e15) - (b.programada ?? 8e15));
   if (aba === 'mapa') pintar('#bImp', verImportantes ? '← Voltar para as chegadas' : 'Alertas importantes <b>' + imp.length + '</b>');
   if (aba === 'mapa') pintar('#lista', lado.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem"><b>${hora(x.programada)}</b>${verImportantes ? '<small class="motivo">' + motivo.get(x.id) + '</small>' : ''}${x.naOrigem || x.status === 'NA ORIGEM' ? '<small class="naorigem">Na origem' + (x.sinal ? ' · última atualização ' + hora(x.sinal) : '') + '</small>' : '<small>' + viagem(x) + '</small>'}<small>${movimento(x)}</small><small>${x.antes ? 'alterado, antes ' + x.antes + ' · ' : ''}ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
     '<p class="corpo">' + (verImportantes ? 'Nenhum alerta importante agora.' : 'Nenhum motorista para chegar nos filtros.') + '</p>');
 
   if (aba === 'cargas') pintar('#view-cargas tbody', vis.map(x => `<tr data-id="${x.id}">
-    <td title="${esc(x.obs.join(' | '))}"><span class="st">${ponto(corDe(x.status))}${nomeSt(x.status)}</span></td>
-    <td><b>${esc(x.placa || '—')}</b></td><td>${esc(x.lt)}</td><td>${esc(x.motorista || '—')}</td><td>${esc(x.cod)}</td><td title="${esc(prazo(x))}">${hora(x.programada)}${x.antes ? ' *' : ''}</td>
+    <td title="${esc(x.obs.join(' | '))}"><span class="st">${ponto(corDe(x.status))}${nomeSt(x.status)}</span>${x.aviso ? '<small class="nota">' + esc(x.aviso) + '</small>' : ''}</td>
+    <td><b>${esc(x.placa || '—')}</b></td><td>${esc(x.lt)}</td><td>${esc(x.motorista || '—')}</td><td title="${esc(x.end || '')}">${esc(x.cod)}${x.de ? '<small class="nota">vem de ' + esc(x.de) + '</small>' : ''}</td><td title="${esc(prazo(x))}">${hora(x.programada)}${x.antes ? ' *' : ''}</td>
     <td>${x.km === null ? '—' : x.km.toLocaleString('pt-BR') + (x.estimado ? ' km*' : ' km')}</td><td>${dur(x.min) || '—'}</td><td>${hora(x.chegada)}</td>
     <td>${dur(x.folga) || '—'}</td><td>${x.sinal === null ? '—' : hora(x.sinal)}</td><td class="local" title="${esc(x.local)}">${esc(x.local)}</td></tr>`).join('') ||
     '<tr><td colspan="12">Nenhuma carga para os filtros atuais.</td></tr>');
-  desenharMapa(vis.filter(programada));
+  desenharMapa(vis.filter(conta));
 }
 
 /* Mapa: cada ponto é criado uma vez e depois só movido. Popup e zoom não se perdem. */
@@ -213,7 +228,7 @@ function desenharMapa(vis) {
         l => l.setLatLngs(via));
     }
     const quem = (x.motorista || x.placa).split(' ')[0];
-    const onde = x.status === 'NA ORIGEM' ? 'na origem' : x.km === null ? nomeSt(x.status).toLowerCase() : Math.round(x.km).toLocaleString('pt-BR') + ' km';
+    const onde = x.status === 'NA ORIGEM' ? tx('na origem') : x.km === null ? nomeSt(x.status).toLowerCase() : Math.round(x.km).toLocaleString('pt-BR') + ' km';
     const html = `<div class="truck ${forte ? 'forte' : ''}" style="--c:${cor}"><i class="${x.vel > 0 ? 'anda' : ''}">${x.vel > 0 ? x.vel : x.vel === 0 ? 'P' : '?'}</i>${nomes || forte ? `<span><b>${esc(quem)}</b> ${esc(onde)}</span>` : ''}</div>`;
     marca('v' + x.placa, '', () => {
       const m = L.marker(x.pos, { icon: icone(html, 'pino'), zIndexOffset: forte ? 1000 : 0 }).on('click', () => { sel = m.carga; desenhar(); });
@@ -238,14 +253,13 @@ function grafico(base) {
     ? Array.from({ length: 8 }, (_, i) => ({ d: '', nome: String(i * 3).padStart(2, '0') + 'h', sub: 'às ' + String(i * 3 + 3).padStart(2, '0') + 'h', l: base.filter(x => x.programada !== null && Math.floor(horaDe(x) / 3) === i) }))
     : [...new Set(base.map(x => x.data).filter(Boolean))].sort().slice(-14).map(d => ({ d, nome: d.slice(8) + '/' + d.slice(5, 7), sub: d === hojeBR() ? 'hoje' : semana(d), hoje: d === hojeBR(), l: base.filter(x => x.data === d) }));
   const pico = Math.max(1, ...grupos.map(g => g.l.length));
-  $('#tGraf').textContent = umDia ? 'Coletas do dia por horário' : 'Coletas por dia';
+  $('#tGraf').textContent = tx(umDia ? 'Coletas do dia por horário' : 'Coletas por dia');
   pintar('#graf', !base.length ? '<p>Sem coletas para mostrar.</p>' : grupos.map(c => `<button class="col ${c.hoje ? 'hoje' : ''}" data-d="${c.d}" ${c.d ? 'title="Ver este dia"' : ''}>
     <b>${c.l.length || ''}</b><span class="area-col"><span style="height:${c.l.length / pico * 100}%">${GRUPOS.map(g => { const n = c.l.filter(x => g.st.includes(x.status)).length; return n ? `<i style="flex:${n};--c:${g.cor}" title="${g.nome}: ${n}"></i>` : ''; }).join('')}</span></span>
     <span>${c.nome}</span><small>${c.sub}</small></button>`).join(''));
 }
 
 function mostrar(v) {
-  if (visao !== 'origem') trocarVisao('origem');
   aba = v;
   for (const b of $('#abas').children) b.classList.toggle('sel', b.dataset.v === v);
   for (const n of ['geral', 'mapa', 'cargas', 'alertas']) $('#view-' + n).hidden = n !== v;
@@ -267,7 +281,7 @@ const INTERVALO_ALERTA = 15 * 60000;
 let verImportantes = false;
 let pegaki = [], viagens = [], geral = [], ultimoAuto = 0;
 const paradoDesde = new Map(), sabidos = new Set();
-const urgentes = () => importantes(geral.filter(programada), paradoDesde, Date.now()).filter(i => !limpos.has(i.x.id));
+const urgentes = () => importantes(geral.filter(conta), paradoDesde, Date.now()).filter(i => !limpos.has(i.x.id));
 const linhaViagem = ({ x, v, nivel, folga, quem }) => ({ nivel,
   titulo: (nivel === 'ruim' ? 'CONFLITO: ainda em viagem' : nivel === 'atencao' ? 'Risco: viagem termina em cima da coleta' : 'Em viagem, não dá para confirmar') + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + (x.placa || 'sem placa'),
   texto: 'Viagem ' + v.lt + ' (' + v.status.toLowerCase() + ') até ' + (v.cidade || v.cod) + ', término previsto ' + hora(v.fim) + ' · coleta ' + x.lt + ' em ' + x.cod + ' às ' + hora(x.programada) +
@@ -285,9 +299,9 @@ function emitirAlerta(forcar) {
   if (parado && !boletim && (!mmEm && performance.now() < 90000)) return;
   /* coleta vencida há mais de um dia e aviso já limpo não voltam */
   const vale = x => !limpos.has(x.id) && (x.programada === null || x.programada > agora - 864e5);
-  const itens = parado ? [] : relatorio(lista.filter(programada)).filter(i => vale(i.x));
+  const itens = parado ? [] : relatorio(lista.filter(conta)).filter(i => vale(i.x));
   const n = v => itens.filter(i => i.nivel === v).length;
-  const emViagem = parado ? [] : conflitosViagem(lista.filter(programada), viagens, origens, veiculos, agora).filter(i => !limpos.has(i.x.id));
+  const emViagem = parado || noDestino() ? [] : conflitosViagem(lista.filter(programada), viagens, origens, veiculos, agora).filter(i => !limpos.has(i.x.id));
   const imp = parado ? [] : urgentes(), novos = imp.filter(i => !sabidos.has(i.chave));
   imp.forEach(i => sabidos.add(i.chave));
   /* abre sozinho só com caso importante novo ou na volta dos 15 minutos */
@@ -298,11 +312,11 @@ function emitirAlerta(forcar) {
       titulo: veredito + ' · ' + (x.motorista || 'Sem motorista') + ' · ' + x.placa + (maisPerto ? ' · mais próximo de ' + x.cod : ''),
       texto: x.cod + ' · LT ' + x.lt + ' · ETA origem ' + prazo(x) + ' · ' + viagem(x) + ' · ' + movimento(x) + ' · ignição ' + (x.ign || 'sem informação') })));
   boletim = { em: agora, parado, linhas, abrir, chaves: imp.map(i => i.chave), ids: emViagem.concat(itens).map(i => i.x.id), graves: parado ? 1 : n('ruim') + n('atencao') + emViagem.length,
-    titulo: CLIENTES[cliente] + ' · Relatório das ' + relogio(agora) + (parado ? '' : ': ' + emViagem.length + ' afetadas por viagem em andamento, ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
+    titulo: CLIENTES[cliente] + (noDestino() ? ' · Destino' : '') + ' · Relatório das ' + relogio(agora) + (parado ? '' : ': ' + emViagem.length + ' afetadas por viagem em andamento, ' + n('ruim') + ' não chegam, ' + n('atencao') + ' no limite, ' + n('cego') + ' sem previsão, ' + n('ok') + ' com folga') };
   $('#nAlertas').textContent = boletim.graves || '';
   if (abrir) {
     ultimoAuto = agora;
-    $('#toast').textContent = novos.length ? novos.length + ' aviso(s) importante(s): ' + novos[0].texto + ' · ' + (novos[0].x.motorista || novos[0].x.placa) : boletim.titulo;
+    $('#toast').textContent = tx(novos.length ? novos.length + ' aviso(s) importante(s): ' + novos[0].texto + ' · ' + (novos[0].x.motorista || novos[0].x.placa) : boletim.titulo);
     $('#toast').hidden = false;
     clearTimeout(prazoAviso); prazoAviso = setTimeout(fecharAviso, 30000);
   }
@@ -383,7 +397,7 @@ addEventListener('message', evento => {
     origens = e.data.origens || {};
     mmEm = e.data.em || Date.now();
     for (const [p, v] of veiculos) if (Number(v[6]) === 0 && v.length > 6) { if (!paradoDesde.has(p)) paradoDesde.set(p, mmEm); } else paradoDesde.delete(p);
-    rastrear(trilhas, veiculos, cargas.map(r => placa(r.cavalo)).filter(Boolean), mmEm);
+    rastrear(trilhas, veiculos, cargas.concat(pegaki).map(r => placa(r.cavalo)).filter(Boolean), mmEm);
     desenhar();
   }
 });
@@ -406,8 +420,8 @@ function iniciar() {
   const zoom = () => $('#mapa').classList.toggle('longe', mapa.getZoom() < 7);
   mapa.on('zoomend', zoom); zoom();
   }
-  trocarVisao(visao);
-  $('#visoes').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.dataset.visao === 'origem' ? mostrar(aba) : (trocarVisao('destino'), desenhar()); };
+  $('#visoes').onclick = e => { const b = e.target.closest('button'); if (b) trocarVisao(b.dataset.visao); };
+  if (new URLSearchParams(location.search).get('visao') === 'destino') trocarVisao('destino');
   $('#abas').onclick = e => { const b = e.target.closest('button'); if (b) mostrar(b.dataset.v); };
   $('#kpis').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro.grupo = b.dataset.g; filtro.status = ''; b.dataset.g ? mostrar('cargas') : desenhar(); };
   $('#acoes').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.status = b.dataset.s; filtro.grupo = ''; mostrar('cargas'); } };
@@ -418,7 +432,7 @@ function iniciar() {
   $('#porOrigem').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.cod = [b.dataset.cod]; rotulos(); mostrar('cargas'); } };
   $('#mix').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.grupo = b.dataset.g; filtro.status = ''; mostrar('cargas'); } };
   $('#clientes').onclick = e => {
-    const b = e.target.closest('button'); if (!b || b.dataset.c === cliente) return;
+    const b = e.target.closest('button'); if (!b || !b.dataset.c || b.dataset.c === cliente) return;
     cliente = b.dataset.c; boletim = null; enquadrado = false; $('#nAlertas').textContent = ''; $('#toast').hidden = true;
     limparFiltros(); emitirAlerta(true);
   };

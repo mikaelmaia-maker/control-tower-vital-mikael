@@ -1,6 +1,5 @@
-/* PegaKi: distância de cada motorista até o DESTINO, recalculada a cada 10 minutos.
+/* PegaKi: visão DESTINO, em teste. Usa as mesmas telas da origem, medindo até a entrega.
    Pontos: endereços de destino informados pela operação em 29/12/2026 (Google Maps). */
-const PEGAKI_MIN = 10;
 const PEGAKI_DESTINOS = {
   'GUARULHOS 2': { lat: -23.4677768, lng: -46.4542293, end: 'R. Concretex, 800 - Cumbica, Guarulhos/SP', rotulo: 'GLP II' },
   'GUARULHOS 1': { lat: -23.4615668, lng: -46.4765851, end: 'Av. Justino de Maio, 365 - Cid. Ind. Satélite, Guarulhos/SP' },
@@ -24,61 +23,31 @@ function destinoPegaki(r) {
   if (/PINHAIS/.test(t)) return 'CURITIBA';
   return Object.keys(PEGAKI_DESTINOS).find(k => t.includes(k)) || null;
 }
-/* sem código de origem, a rota é identificada pela cidade */
-const comOrigemPegaki = r => r.cliente === 'PEGAKI' && !r.cod_origem && r.cidade_origem ? { ...r, cod_origem: 'PEGAKI ' + limpo(r.cidade_origem) } : r;
+/* sem código de origem, a rota é identificada pela cidade; sem LT, pelo número que a Torre mostra */
+const comOrigemPegaki = r => r.cliente === 'PEGAKI' ? { ...r, spx_lt: r.spx_lt || String(r.id), cod_origem: r.cod_origem || (r.cidade_origem ? 'PEGAKI ' + limpo(r.cidade_origem) : '') } : r;
 const abertaPegaki = r => r.cliente === 'PEGAKI' && !r.arquivada && !r.dt_entrega_real && !/CANCEL|FINALIZ|NO SHOW|INFRUT/i.test(r.status || '');
 
-/* a posição usada na conta só muda a cada 10 minutos */
-const fotos = new Map();
-let pegakiEm = 0;
-function avaliarPegaki(rotas, idx, agora, rota) {
-  if (idx.size && agora - pegakiEm >= PEGAKI_MIN * 60000) { fotos.clear(); pegakiEm = agora; }
-  const peso = s => /VIAGEM/i.test(s) ? 0 : /DESCAR/i.test(s) ? 1 : /PROGRAMAD/i.test(s) ? 3 : 2;
-  return rotas.map(r => {
-    const p = placa(r.cavalo), cod = destinoPegaki(r), d = cod && PEGAKI_DESTINOS[cod];
-    const saida = dataBR(r.data_carregamento, r.eta_origem);
-    let prazo = r.dt_eta_destino && r.eta_destino ? dataBR(String(r.dt_eta_destino).slice(0, 10), r.eta_destino) : null;
-    if (prazo === null && r.eta_destino && saida !== null) { prazo = dataBR(r.data_carregamento, r.eta_destino); if (prazo !== null && prazo <= saida) prazo += 864e5; }
-    const x = { id: r.id, motorista: nome(r.motorista), placa: p, hub: r.status || '', origem: limpo(r.cidade_origem), destino: d ? d.rotulo || cod : limpo(r.cidade_destino), end: d ? d.end : '', saida, prazo, km: null, estimado: false, chegada: null, sinal: null, situacao: '' };
-    const v = p && idx.get(p);
-    if (!d) x.situacao = 'Destino sem endereço';
-    else if (!p) x.situacao = 'Sem placa';
-    else if (!v) x.situacao = idx.size ? 'Placa fora do MMRisk' : 'Aguardando MMRisk';
-    else if (!Number(v[1]) || !Number(v[2])) x.situacao = 'Sem posição';
-    else {
-      if (!fotos.has(p)) fotos.set(p, { pos: { lat: Number(v[1]), lng: Number(v[2]) }, sinal: dataBR(v[3]), em: agora });
-      const f = fotos.get(p), velho = f.sinal === null || f.em - f.sinal > CFG.SINAL_MAX_MIN * 60000;
-      x.sinal = f.sinal;
-      /* a Torre ainda diz que está na coleta, mas o caminhão já se afastou dela */
-      const coleta = PEGAKI_DESTINOS[semAcento(r.cidade_origem)];
-      const naEstrada = !!coleta && /CHEGADA NA COLETA|AGUARDANDO CARREG|COLETANDO/i.test(x.hub) && reta(f.pos, coleta) > 10;
-      if (reta(f.pos, d) <= CFG.RAIO_ORIGEM_KM) { x.km = 0; x.situacao = velho ? 'No destino (sinal antigo)' : 'No destino'; }
-      else {
-        const t = rota(f.pos, d);
-        if (!t) x.situacao = 'Calculando';
-        else {
-          x.km = t.km; x.estimado = !!t.estimado;
-          if (velho) x.situacao = 'Sinal antigo';
-          else if (/VIAGEM/i.test(x.hub) || naEstrada) { x.chegada = f.em + t.min * CFG.FATOR_CARRETA * 60000; x.situacao = (naEstrada ? 'Já saiu (atualizar a Torre) · ' : '') + (prazo === null ? 'A caminho' : x.chegada > prazo ? 'Vai atrasar' : 'No prazo'); }
-          else x.situacao = /PROGRAMAD/i.test(x.hub) ? 'Programada' : 'Na coleta';
-        }
-      }
-    }
-    return x;
-  }).sort((a, b) => peso(a.hub) - peso(b.hub) || (a.saida ?? 0) - (b.saida ?? 0));
+/* pontos de chegada com o nome que aparece na tela */
+const PONTOS_DESTINO = Object.fromEntries(Object.entries(PEGAKI_DESTINOS).map(([k, d]) => [d.rotulo || k, d]));
+function prazoDestino(r) {
+  if (!r.eta_destino) return null;
+  if (r.dt_eta_destino) return dataBR(String(r.dt_eta_destino).slice(0, 10), r.eta_destino);
+  const saida = dataBR(r.data_carregamento, r.eta_origem), t = dataBR(r.data_carregamento, r.eta_destino);
+  return t !== null && saida !== null && t <= saida ? t + 864e5 : t;
 }
-const CORES_PEGAKI = { 'No prazo': '#0ca30c', 'No destino': '#0ca30c', 'A caminho': '#2563eb', 'Vai atrasar': '#d03b3b', 'Programada': '#64707d', 'Na coleta': '#64707d', 'Calculando': '#64707d' };
-function quadroPegaki(l) {
-  const linha = x => `<tr><td><span class="st">${ponto(CORES_PEGAKI[x.situacao.split(' · ').pop()] || '#ec835a')}${esc(x.situacao)}</span></td><td><b>${esc(x.motorista || '—')}</b></td><td>${esc(x.placa || '—')}</td><td>${esc(nomeSt(x.hub))}</td><td>${esc(x.origem || '—')}</td>
-    <td title="${esc(x.end)}"><b>${esc(x.destino || '—')}</b><small>${esc(x.end || 'endereço não cadastrado')}</small></td><td><b>${x.km === null ? '—' : x.km === 0 ? 'no local' : x.km.toLocaleString('pt-BR') + (x.estimado ? ' km*' : ' km')}</b></td><td>${hora(x.chegada)}</td><td>${hora(x.prazo)}</td><td>${hora(x.sinal)}</td></tr>`;
-  return `<h2>Distância até o destino<small>${pegakiEm ? 'calculado às ' + relogio(pegakiEm).slice(0, 5) + ' · próxima às ' + relogio(pegakiEm + PEGAKI_MIN * 60000).slice(0, 5) : 'aguardando MMRisk'}</small></h2>
-    <div class="rolar"><table><thead><tr><th>Situação</th><th>Motorista</th><th>Placa</th><th>Status</th><th>Origem</th><th>Destino</th><th>Faltam</th><th>Chegada prevista</th><th>Prazo no destino</th><th>Sinal</th></tr></thead><tbody>${l.map(linha).join('') || '<tr><td colspan="10">Nenhuma rota da PegaKi em aberto.</td></tr>'}</tbody></table></div>`;
-}
-function resumoDestino(l) {
-  const fim = x => x.situacao.split(' · ').pop(), n = f => l.filter(f).length;
-  const cartao = (nome, valor, cor) => `<div class="n"><span>${cor ? ponto(cor) : ''}${nome}</span><b>${valor}</b></div>`;
-  return '<h1>Destino · PegaKi<small>em teste</small></h1><div>' + cartao('Rotas em aberto', l.length) +
-    cartao('Na estrada', n(x => ['A caminho', 'No prazo', 'Vai atrasar'].includes(fim(x))), '#2563eb') +
-    cartao('No prazo', n(x => fim(x) === 'No prazo'), '#0ca30c') + cartao('Vão atrasar', n(x => fim(x) === 'Vai atrasar'), '#d03b3b') +
-    cartao('Sem sinal recente', n(x => /sinal antigo|Sem posição|fora do MMRisk/i.test(x.situacao)), '#ec835a') + '</div>';
+/* Mesmo formato de avaliar(): "origem", "cod" e "programada" passam a ser o ponto, o nome e o prazo do destino. */
+function avaliarDestino(r, idx, agora, rota) {
+  const k = destinoPegaki(r), nomeD = k ? PEGAKI_DESTINOS[k].rotulo || k : limpo(r.cidade_destino) || 'SEM DESTINO';
+  const t = prazoDestino(r), br = t === null ? '' : new Date(t - 3 * 36e5).toISOString();
+  const x = avaliar({ ...r, cod_origem: nomeD, cidade_origem: r.cidade_destino, uf_origem: r.uf_destino, status: 'PROGRAMADA', eta_antes: '', confirmacao: '',
+    data_carregamento: br ? br.slice(0, 10) : r.data_carregamento, eta_origem: br ? br.slice(11, 19) : null }, idx, PONTOS_DESTINO, agora, rota);
+  const coleta = PEGAKI_DESTINOS[semAcento(r.cidade_origem)], hub = r.status || '';
+  /* a Torre ainda diz que está na coleta, mas o caminhão já se afastou dela */
+  const saiu = !!(coleta && x.pos && x.idade !== null && x.idade <= CFG.SINAL_MAX_MIN) && /CHEGADA NA COLETA|AGUARDANDO CARREG|COLETANDO/i.test(hub) && reta(x.pos, coleta) > 10;
+  /* id negativo: aviso limpo ou carga aberta no destino não mexe com a mesma rota na origem */
+  Object.assign(x, { id: -r.id, hub, de: limpo(r.cidade_origem), end: k ? PEGAKI_DESTINOS[k].end : '', emRota: saiu || /VIAGEM|DESCAR/i.test(hub), aviso: saiu ? 'Já saiu: atualizar a Torre' : '' });
+  if (saiu) x.obs.push('A Torre ainda mostra "' + hub + '", mas o caminhão já saiu da coleta');
+  if (/DESCAR/i.test(hub)) x.status = 'NA ORIGEM';
+  else if (!x.emRota && !['SEM PLACA', 'SEM ORIGEM'].includes(x.status)) { x.status = 'AGUARDANDO SAÍDA'; x.chegada = x.folga = x.min = null; x.naOrigem = false; }
+  return x;
 }
