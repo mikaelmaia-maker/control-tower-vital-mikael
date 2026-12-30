@@ -78,6 +78,14 @@ const kmTxt = x => x.km === null ? 'distância indisponível' : x.km.toLocaleStr
 const prazo = x => hora(x.programada) + (x.antes ? ' (alterado, antes ' + x.antes + ')' : '');
 const viagem = x => x.status === 'SEM SINAL' && x.km !== null ? 'Faltavam ' + kmTxt(x) + ' no último sinal, ' + hora(x.sinal)
   : x.status === 'NA ORIGEM' || x.km === 0 ? 'Na origem' : x.km === null ? 'Sem previsão' : 'Faltam ' + kmTxt(x) + ' · chega ' + hora(x.chegada);
+/* origem: caminho até a coleta; destino: caminho até a entrega (em teste com a PegaKi). ?visao=destino abre direto */
+let visao = new URLSearchParams(location.search).get('visao') === 'destino' ? 'destino' : 'origem';
+function trocarVisao(v) {
+  visao = v;
+  document.body.classList.toggle('destino', v === 'destino');
+  $('#view-destino').hidden = v !== 'destino';
+  for (const b of $('#visoes').children) b.classList.toggle('sel', b.dataset.visao === v);
+}
 let aba = 'geral', nomes = true, rastros = false, enquadrado = false;
 let trilhas = {};
 localStorage.removeItem('ct-trilhas'); localStorage.removeItem('ct-script'); // apaga o que versões antigas gravaram
@@ -93,8 +101,12 @@ function desenhar() {
   lista = doCliente(todas, cliente);
   pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(todas, k).length}</small></button>`).join(''));
   selos();
-  $('#pegaki').hidden = cliente !== 'PEGAKI' || (aba !== 'geral' && aba !== 'cargas');
-  if (!$('#pegaki').hidden) pintar('#pegaki', quadroPegaki(avaliarPegaki(pegaki, veiculos, agora, rota)));
+  if (visao === 'destino') {
+    const d = avaliarPegaki(pegaki, veiculos, agora, rota);
+    pintar('#topo-destino', resumoDestino(d));
+    pintar('#pegaki', quadroPegaki(d));
+    return;
+  }
   const base = filtrar(lista, { ...filtro, status: '' });
   const vis = filtrar(lista, filtro).filter(x => !filtro.grupo || grupoDe(x.status).id === filtro.grupo);
   visiveis = vis;
@@ -132,7 +144,7 @@ function desenhar() {
   if (aba === 'mapa') pintar('#lista', lado.map(x => `<button class="mot ${x.id === sel ? 'sel' : ''}" data-id="${x.id}">${ponto(corDe(x.status))}<span><b>${esc(x.motorista || 'Sem motorista')}</b><small>${esc(x.placa || 'sem placa')} · ${esc(x.cod)} · ${nomeSt(x.status)}</small></span><span class="viagem"><b>${hora(x.programada)}</b>${verImportantes ? '<small class="motivo">' + motivo.get(x.id) + '</small>' : ''}${x.naOrigem || x.status === 'NA ORIGEM' ? '<small class="naorigem">Na origem' + (x.sinal ? ' · última atualização ' + hora(x.sinal) : '') + '</small>' : '<small>' + viagem(x) + '</small>'}<small>${movimento(x)}</small><small>${x.antes ? 'alterado, antes ' + x.antes + ' · ' : ''}ignição ${x.ign || 'sem informação'}</small></span></button>`).join('') ||
     '<p class="corpo">' + (verImportantes ? 'Nenhum alerta importante agora.' : 'Nenhum motorista para chegar nos filtros.') + '</p>');
 
-  if (aba === 'cargas') pintar('tbody', vis.map(x => `<tr data-id="${x.id}">
+  if (aba === 'cargas') pintar('#view-cargas tbody', vis.map(x => `<tr data-id="${x.id}">
     <td title="${esc(x.obs.join(' | '))}"><span class="st">${ponto(corDe(x.status))}${nomeSt(x.status)}</span></td>
     <td><b>${esc(x.placa || '—')}</b></td><td>${esc(x.lt)}</td><td>${esc(x.motorista || '—')}</td><td>${esc(x.cod)}</td><td title="${esc(prazo(x))}">${hora(x.programada)}${x.antes ? ' *' : ''}</td>
     <td>${x.km === null ? '—' : x.km.toLocaleString('pt-BR') + (x.estimado ? ' km*' : ' km')}</td><td>${dur(x.min) || '—'}</td><td>${hora(x.chegada)}</td>
@@ -233,6 +245,7 @@ function grafico(base) {
 }
 
 function mostrar(v) {
+  if (visao !== 'origem') trocarVisao('origem');
   aba = v;
   for (const b of $('#abas').children) b.classList.toggle('sel', b.dataset.v === v);
   for (const n of ['geral', 'mapa', 'cargas', 'alertas']) $('#view-' + n).hidden = n !== v;
@@ -393,10 +406,12 @@ function iniciar() {
   const zoom = () => $('#mapa').classList.toggle('longe', mapa.getZoom() < 7);
   mapa.on('zoomend', zoom); zoom();
   }
+  trocarVisao(visao);
+  $('#visoes').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.dataset.visao === 'origem' ? mostrar(aba) : (trocarVisao('destino'), desenhar()); };
   $('#abas').onclick = e => { const b = e.target.closest('button'); if (b) mostrar(b.dataset.v); };
   $('#kpis').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro.grupo = b.dataset.g; filtro.status = ''; b.dataset.g ? mostrar('cargas') : desenhar(); };
   $('#acoes').onclick = e => { const b = e.target.closest('button'); if (b) { filtro.status = b.dataset.s; filtro.grupo = ''; mostrar('cargas'); } };
-  $('tbody').onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) focar(Number(tr.dataset.id)); };
+  $('#view-cargas tbody').onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) focar(Number(tr.dataset.id)); };
   $('#ficha').onclick = e => { if (e.target.closest('[data-fechar]')) { sel = null; desenhar(); } };
   $('#bImp').onclick = () => { verImportantes = !verImportantes; desenhar(); };
   $('#lista').onclick = e => { const b = e.target.closest('button'); if (b) focar(Number(b.dataset.id)); };

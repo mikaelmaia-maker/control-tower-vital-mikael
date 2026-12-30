@@ -71,6 +71,14 @@ const CORES_PEGAKI = { 'No prazo': '#0ca30c', 'No destino': '#0ca30c', 'A caminh
 function quadroPegaki(l) {
   const linha = x => `<tr><td><span class="st">${ponto(CORES_PEGAKI[x.situacao.split(' · ').pop()] || '#ec835a')}${esc(x.situacao)}</span></td><td><b>${esc(x.motorista || '—')}</b></td><td>${esc(x.placa || '—')}</td><td>${esc(nomeSt(x.hub))}</td><td>${esc(x.origem || '—')}</td>
     <td title="${esc(x.end)}"><b>${esc(x.destino || '—')}</b><small>${esc(x.end || 'endereço não cadastrado')}</small></td><td><b>${x.km === null ? '—' : x.km === 0 ? 'no local' : x.km.toLocaleString('pt-BR') + (x.estimado ? ' km*' : ' km')}</b></td><td>${hora(x.chegada)}</td><td>${hora(x.prazo)}</td><td>${hora(x.sinal)}</td></tr>`;
-  return `<h2>PegaKi · distância até o destino<small>${pegakiEm ? 'calculado às ' + relogio(pegakiEm).slice(0, 5) + ' · próxima às ' + relogio(pegakiEm + PEGAKI_MIN * 60000).slice(0, 5) : 'aguardando MMRisk'}</small></h2>
+  return `<h2>Distância até o destino<small>${pegakiEm ? 'calculado às ' + relogio(pegakiEm).slice(0, 5) + ' · próxima às ' + relogio(pegakiEm + PEGAKI_MIN * 60000).slice(0, 5) : 'aguardando MMRisk'}</small></h2>
     <div class="rolar"><table><thead><tr><th>Situação</th><th>Motorista</th><th>Placa</th><th>Status</th><th>Origem</th><th>Destino</th><th>Faltam</th><th>Chegada prevista</th><th>Prazo no destino</th><th>Sinal</th></tr></thead><tbody>${l.map(linha).join('') || '<tr><td colspan="10">Nenhuma rota da PegaKi em aberto.</td></tr>'}</tbody></table></div>`;
+}
+function resumoDestino(l) {
+  const fim = x => x.situacao.split(' · ').pop(), n = f => l.filter(f).length;
+  const cartao = (nome, valor, cor) => `<div class="n"><span>${cor ? ponto(cor) : ''}${nome}</span><b>${valor}</b></div>`;
+  return '<h1>Destino · PegaKi<small>em teste</small></h1><div>' + cartao('Rotas em aberto', l.length) +
+    cartao('Na estrada', n(x => ['A caminho', 'No prazo', 'Vai atrasar'].includes(fim(x))), '#2563eb') +
+    cartao('No prazo', n(x => fim(x) === 'No prazo'), '#0ca30c') + cartao('Vão atrasar', n(x => fim(x) === 'Vai atrasar'), '#d03b3b') +
+    cartao('Sem sinal recente', n(x => /sinal antigo|Sem posição|fora do MMRisk/i.test(x.situacao)), '#ec835a') + '</div>';
 }

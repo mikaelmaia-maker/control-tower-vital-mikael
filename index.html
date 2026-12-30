@@ -149,12 +149,17 @@ tbody tr:nth-child(even){background:#fafbfc}
 #vigia{position:fixed;right:16px;bottom:16px;z-index:2001;max-width:420px;padding:14px 16px;background:#fdecec;border:2px solid #d03b3b;border-radius:10px;box-shadow:0 12px 32px rgba(17,24,39,.25)}#vigia b{display:block;color:#a32626}#vigia button{display:block;margin-top:10px}
 @media print{@page{size:A4 landscape;margin:12mm}body{background:#fff}#app,#toast,#vigia,dialog{display:none!important}#impressao{display:block}#impressao h1{font-size:16px}#impressao p{font-size:11px;color:#444;margin-bottom:8px}#impressao table{white-space:normal}#impressao th{position:static}#impressao th,#impressao td{font-size:11px;padding:4px 6px}#impressao tr{break-inside:avoid}}
 </style>
-<style>#pegaki .rolar{overflow-x:auto}#pegaki h2 small{margin-left:8px;font-weight:400;font-size:12px;color:var(--sub)}#pegaki td small{display:block;font-size:11px;color:var(--sub);white-space:normal;min-width:180px}</style>
+<style>#visoes{display:flex;gap:4px;background:#e9edec;border-radius:8px;padding:4px;flex:none}#visoes button{height:32px;border:0;background:none;color:var(--sub);padding:0 14px}#visoes button.sel{background:var(--marca);color:#fff}
+body.destino #abas,body.destino #clientes,body.destino #filtros,body.destino #marca,body.destino .wrap>[id^="view-"]:not(#view-destino){display:none!important}body.destino #atualizado{margin-left:auto}
+#view-destino{display:grid;gap:16px}#view-destino[hidden]{display:none}#topo-destino h1{font-size:18px;margin-bottom:12px}#topo-destino h1 small{font-size:12px;font-weight:400;color:var(--sub);margin-left:8px}
+#topo-destino>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}#topo-destino .n{background:var(--card);border:1px solid var(--linha);border-radius:8px;padding:12px 16px}#topo-destino .n span{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:13px}#topo-destino .n b{font-size:28px;line-height:1.3}
+#pegaki .rolar{overflow-x:auto}#pegaki h2 small{margin-left:8px;font-weight:400;font-size:12px;color:var(--sub)}#pegaki td small{display:block;font-size:11px;color:var(--sub);white-space:normal;min-width:180px}</style>
 </head>
 <body>
 <div id="app">
 <header>
   <span class="nome">Control Tower Vital - Mikael</span>
+  <div id="visoes" role="group" aria-label="Visão"><button data-visao="origem" class="sel">Origem</button><button data-visao="destino">Destino</button></div>
   <nav id="abas">
     <button data-v="geral" class="sel">Visão geral</button>
     <button data-v="mapa">Mapa ao vivo</button>
@@ -187,7 +192,7 @@ tbody tr:nth-child(even){background:#fafbfc}
     <input id="cfgUrl" placeholder="https://script.google.com/macros/s/…/exec">
     <div><button value="">Cancelar</button><button value="ok">Salvar</button></div>
   </form></dialog>
-  <div id="pegaki" class="card" hidden></div>
+  <section id="view-destino" hidden><div id="topo-destino"></div><div id="pegaki" class="card"></div></section>
   <div id="view-geral" class="wrap" style="padding:0">
     <section id="kpis"></section>
     <section id="mix" class="card" aria-label="Situação das cargas"></section>
@@ -225,9 +230,9 @@ tbody tr:nth-child(even){background:#fafbfc}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=42"></script>
-<script src="filtros.js?v=42"></script>
-<script src="pegaki.js?v=42"></script>
-<script src="app.js?v=42"></script>
+<script src="logic.js?v=43"></script>
+<script src="filtros.js?v=43"></script>
+<script src="pegaki.js?v=43"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
