@@ -20,14 +20,22 @@ function rota(a, b) {
   for (const v of cache.values()) if (v.b && v.b.lat === b.lat && v.b.lng === b.lng) { const d = reta(v.a, a); if (d < menor) { menor = d; perto = v; } }
   return perto;
 }
+/* Traçado das ruas. Em rota longa, pontos a menos de 40 m um do outro são descartados para o mapa não pesar. */
+function tracado(pontos) {
+  const l = pontos.map(p => [p[1], p[0]]);
+  if (l.length < 1500) return l;
+  const s = [l[0]];
+  for (const p of l) { const u = s[s.length - 1]; if (reta({ lat: u[0], lng: u[1] }, { lat: p[0], lng: p[1] }) > 0.04) s.push(p); }
+  return s;
+}
 async function proximaRota() {
   const item = fila.entries().next().value;
   if (item) {
     const [k, [a, b]] = item;
     try {
-      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=false`, { signal: AbortSignal.timeout(8000) });
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`, { signal: AbortSignal.timeout(8000) });
       const j = await r.json();
-      cache.set(k, { a, b, km: Math.round(j.routes[0].distance / 100) / 10, min: j.routes[0].duration / 60 });
+      cache.set(k, { a, b, km: Math.round(j.routes[0].distance / 100) / 10, min: j.routes[0].duration / 60, linha: tracado(j.routes[0].geometry?.coordinates || []) });
     } catch {
       const km = reta(a, b) * 1.3;
       cache.set(k, { a, b, km: Math.round(km * 10) / 10, min: km / CFG.VEL_MEDIA_KMH * 60 / CFG.FATOR_CARRETA, estimado: true, em: Date.now() });
@@ -85,6 +93,8 @@ function desenhar() {
   lista = doCliente(todas, cliente);
   pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(todas, k).length}</small></button>`).join(''));
   selos();
+  $('#pegaki').hidden = cliente !== 'PEGAKI' || (aba !== 'geral' && aba !== 'cargas');
+  if (!$('#pegaki').hidden) pintar('#pegaki', quadroPegaki(avaliarPegaki(pegaki, veiculos, agora, rota)));
   const base = filtrar(lista, { ...filtro, status: '' });
   const vis = filtrar(lista, filtro).filter(x => !filtro.grupo || grupoDe(x.status).id === filtro.grupo);
   visiveis = vis;
@@ -148,6 +158,15 @@ function fichaDe(x) {
       <div class="destaque"><p><b>${x.km === null ? '—' : esc(kmTxt(x))}</b>faltam</p><p><b>${x.status === 'NA ORIGEM' ? 'na origem' : hora(x.chegada)}</b>chegada prevista</p><p><b>${hora(x.programada)}</b>${x.antes ? 'ETA origem · antes ' + x.antes : 'ETA origem'}</p></div>
       <dl>${linhaDado('Coleta', esc(x.cod))}${linhaDado('Folga', dur(x.folga) || '—')}${linhaDado('Movimento', movimento(x))}${linhaDado('Ignição', x.ign || 'sem informação')}${linhaDado('Sinal', hora(x.sinal))}${linhaDado('Local', esc(x.local) || '—')}</dl></div>`;
 }
+/* Traçado pelas ruas a partir de onde o caminhão está: o trecho já percorrido sai da linha. Sem traçado, volta a reta. */
+function caminho(x) {
+  const l = x.linha || [], fim = [x.origem.lat, x.origem.lng], aqui = [x.pos.lat, x.pos.lng];
+  if (l.length < 2) return [aqui, fim];
+  const c = Math.cos(x.pos.lat * Math.PI / 180);
+  let i = 0, menor = Infinity;
+  for (let n = 0; n < l.length; n++) { const d = (l[n][0] - x.pos.lat) ** 2 + ((l[n][1] - x.pos.lng) * c) ** 2; if (d < menor) { menor = d; i = n; } }
+  return [aqui, ...l.slice(i), fim];
+}
 function desenharMapa(vis) {
   if (!mapa || aba !== 'mapa') return;
   const agoraFiltro = JSON.stringify(filtro);
@@ -174,9 +193,13 @@ function desenharMapa(vis) {
     if (!x.pos) continue;
     pontos.push(x.pos);
     /* ligação caminhão → coleta, na cor da situação: mostra quem vai para onde */
-    if (x.origem && x.km > 0) marca('d' + x.placa, [forte, cor, sel !== null].join(),
-      () => L.polyline([x.pos, x.origem], { color: cor, weight: forte ? 4 : 1.5, opacity: forte ? 1 : sel !== null ? .15 : .55, dashArray: forte ? null : '4 6', interactive: false }),
-      l => l.setLatLngs([x.pos, x.origem]));
+    if (x.origem && x.km > 0) {
+      const via = caminho(x), pelasRuas = via.length > 2;
+      if (forte && pelasRuas) marca('c' + x.placa, '', () => L.polyline(via, { color: '#fff', weight: 9, opacity: .9, lineJoin: 'round', lineCap: 'round', interactive: false }), l => l.setLatLngs(via));
+      marca('d' + x.placa, [forte, cor, sel !== null, pelasRuas].join(),
+        () => L.polyline(via, { color: cor, weight: forte ? 5 : 2.5, opacity: forte ? 1 : sel !== null ? .15 : .6, dashArray: pelasRuas ? null : '4 6', lineJoin: 'round', lineCap: 'round', interactive: false }),
+        l => l.setLatLngs(via));
+    }
     const quem = (x.motorista || x.placa).split(' ')[0];
     const onde = x.status === 'NA ORIGEM' ? 'na origem' : x.km === null ? nomeSt(x.status).toLowerCase() : Math.round(x.km).toLocaleString('pt-BR') + ' km';
     const html = `<div class="truck ${forte ? 'forte' : ''}" style="--c:${cor}"><i class="${x.vel > 0 ? 'anda' : ''}">${x.vel > 0 ? x.vel : x.vel === 0 ? 'P' : '?'}</i>${nomes || forte ? `<span><b>${esc(quem)}</b> ${esc(onde)}</span>` : ''}</div>`;
@@ -229,7 +252,7 @@ function focar(id) {
 /* ---- alertas a cada 15 minutos, mostrados aqui e dentro do Hubs ---- */
 const INTERVALO_ALERTA = 15 * 60000;
 let verImportantes = false;
-let viagens = [], geral = [], ultimoAuto = 0;
+let pegaki = [], viagens = [], geral = [], ultimoAuto = 0;
 const paradoDesde = new Map(), sabidos = new Set();
 const urgentes = () => importantes(geral.filter(programada), paradoDesde, Date.now()).filter(i => !limpos.has(i.x.id));
 const linhaViagem = ({ x, v, nivel, folga, quem }) => ({ nivel,
@@ -330,7 +353,9 @@ addEventListener('message', evento => {
   const e = lerMensagem(evento);
   if (e.origin === HUB && e.data?.tipo === 'cargas' && !antigo(e.data)) {
     const prazos = new Map(cargas.map(r => [r.id, r.data_carregamento + r.eta_origem + r.status]));
-    cargas = e.data.cargas.map(etaVigente).filter(monitorar);
+    const rotas = e.data.cargas.map(etaVigente).map(comOrigemPegaki);
+    cargas = rotas.filter(monitorar);
+    pegaki = rotas.filter(abertaPegaki);
     /* prazo mudou no Hubs: o relatório sai de novo na hora e o aviso limpo volta a valer */
     const mudou = cargas.filter(r => prazos.has(r.id) && prazos.get(r.id) !== r.data_carregamento + r.eta_origem + r.status);
     mudou.forEach(r => limpos.delete(r.id));

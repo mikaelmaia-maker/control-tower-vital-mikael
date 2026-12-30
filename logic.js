@@ -191,7 +191,7 @@ function avaliar(r, idx, origens, agora, rota) {
     /* último ponto (até 24 h) ainda dá a distância; sem chegada nem folga, porque pode já ter andado */
     if (x.pos && o && x.idade !== null && x.idade <= 1440) {
       const u = reta(x.pos, o) <= CFG.RAIO_ORIGEM_KM ? { km: 0 } : rota(x.pos, o);
-      if (u) { x.km = u.km; x.estimado = !!u.estimado; }
+      if (u) { x.km = u.km; x.estimado = !!u.estimado; x.linha = u.linha; }
     }
     return fim('SEM SINAL');
   }
@@ -199,7 +199,7 @@ function avaliar(r, idx, origens, agora, rota) {
   if (reta(x.pos, o) <= CFG.RAIO_ORIGEM_KM) { x.km = 0; x.min = 0; return fim('NA ORIGEM'); }
   const rt = rota(x.pos, o);
   if (!rt) return fim('CALCULANDO');
-  x.km = rt.km; x.estimado = !!rt.estimado;
+  x.km = rt.km; x.estimado = !!rt.estimado; x.linha = rt.linha;
   x.min = Math.round(rt.min * CFG.FATOR_CARRETA);
   x.chegada = agora + x.min * 60000;
   if (x.programada === null) return fim('SEM HORÁRIO');

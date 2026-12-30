@@ -149,6 +149,7 @@ tbody tr:nth-child(even){background:#fafbfc}
 #vigia{position:fixed;right:16px;bottom:16px;z-index:2001;max-width:420px;padding:14px 16px;background:#fdecec;border:2px solid #d03b3b;border-radius:10px;box-shadow:0 12px 32px rgba(17,24,39,.25)}#vigia b{display:block;color:#a32626}#vigia button{display:block;margin-top:10px}
 @media print{@page{size:A4 landscape;margin:12mm}body{background:#fff}#app,#toast,#vigia,dialog{display:none!important}#impressao{display:block}#impressao h1{font-size:16px}#impressao p{font-size:11px;color:#444;margin-bottom:8px}#impressao table{white-space:normal}#impressao th{position:static}#impressao th,#impressao td{font-size:11px;padding:4px 6px}#impressao tr{break-inside:avoid}}
 </style>
+<style>#pegaki .rolar{overflow-x:auto}#pegaki h2 small{margin-left:8px;font-weight:400;font-size:12px;color:var(--sub)}#pegaki td small{display:block;font-size:11px;color:var(--sub);white-space:normal;min-width:180px}</style>
 </head>
 <body>
 <div id="app">
@@ -186,6 +187,7 @@ tbody tr:nth-child(even){background:#fafbfc}
     <input id="cfgUrl" placeholder="https://script.google.com/macros/s/…/exec">
     <div><button value="">Cancelar</button><button value="ok">Salvar</button></div>
   </form></dialog>
+  <div id="pegaki" class="card" hidden></div>
   <div id="view-geral" class="wrap" style="padding:0">
     <section id="kpis"></section>
     <section id="mix" class="card" aria-label="Situação das cargas"></section>
@@ -223,8 +225,9 @@ tbody tr:nth-child(even){background:#fafbfc}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
-<script src="logic.js?v=39"></script>
-<script src="filtros.js?v=39"></script>
-<script src="app.js?v=39"></script>
+<script src="logic.js?v=41"></script>
+<script src="filtros.js?v=41"></script>
+<script src="pegaki.js?v=41"></script>
+<script src="app.js?v=41"></script>
 </body>
 </html>
