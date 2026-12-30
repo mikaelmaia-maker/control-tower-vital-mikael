@@ -39,8 +39,9 @@ function paradasDe(r) {
   const lista = [...new Set([...trechos.map(t => limpo(t.origem)).filter(c => c && c !== limpo(r.cod_origem)), ...trechos.map(t => limpo(t.destino)).filter(Boolean)])];
   const codigos = torre.length && !torre.some(c => lista.includes(c)) ? torre : lista.length ? lista : torre;
   return codigos.map(cod => {
-    const m = trechos.map(t => limpo(t.destino) === cod ? t.marcos?.ETA_DESTINO : limpo(t.origem) === cod ? t.marcos?.ETA_ORIGEM : null).filter(Boolean);
-    const data = k => { const t = Date.parse(m.find(x => x[k])?.[k] ?? ''); return Number.isNaN(t) ? null : t; };
+    /* com duas coletas, o "destino" do 1º trecho é na verdade a chegada na 2ª coleta: vale o último trecho que termina ali */
+    const m = trechos.filter(t => limpo(t.destino) === cod).pop()?.marcos?.ETA_DESTINO || trechos.find(t => limpo(t.origem) === cod)?.marcos?.ETA_ORIGEM;
+    const data = k => { const t = Date.parse(m?.[k] ?? ''); return Number.isNaN(t) ? null : t; };
     return { cod, previsto: data('previsto'), chegou: data('realizado') !== null };
   });
 }
@@ -69,13 +70,19 @@ function avaliarDestino(r, idx, origens, agora, rota) {
   const descarga = /DESCAR/i.test(hub), emRota = saiu || descarga || /VIAGEM/i.test(hub);
   if (emRota) x = avaliar(carga, idx, PONTOS_DESTINO, agora, rota);
   const longe = descarga && fresco && !!x.origem && reta(x.pos, x.origem) > 10;
+  /* a base do cliente já registrou a última chegada e o caminhão foi embora: falta só finalizar na Torre */
+  const entregue = !!r.paradas?.length && r.paradas[r.paradas.length - 1].chegou && fresco && !!x.origem && reta(x.pos, x.origem) > 10;
+  /* galpões grandes: parado a até 1 km do ponto conta como chegada */
+  const chegou = emRota && fresco && x.vel === 0 && !!x.origem && reta(x.pos, x.origem) <= 1;
   /* id negativo: aviso limpo ou carga aberta no destino não mexe com a mesma rota na origem */
-  Object.assign(x, { id: -r.id, hub, emRota, de: doPegaki ? limpo(r.cidade_origem) : limpo(r.cod_origem), end: PONTOS_DESTINO[nomeD]?.end || '',
+  Object.assign(x, { id: -r.id, hub, emRota: emRota && !entregue, de: doPegaki ? limpo(r.cidade_origem) : limpo(r.cod_origem), end: PONTOS_DESTINO[nomeD]?.end || '',
     parada: r.paradas?.length > 1 ? 'parada ' + (n + 1) + ' de ' + r.paradas.length + (n + 1 < r.paradas.length ? ', depois ' + r.paradas.slice(n + 1).map(q => q.cod).join(' e ') : '') : '',
-    aviso: saiu ? 'Já saiu: atualizar a Torre' : longe ? 'Torre diz descarga, mas está longe' : '' });
+    aviso: entregue ? 'Já entregou: finalizar na Torre' : saiu ? 'Já saiu: atualizar a Torre' : longe ? 'Torre diz descarga, mas está longe' : '' });
   if (saiu) x.obs.push('A Torre ainda mostra "' + hub + '", mas o caminhão já saiu da coleta');
   if (longe) x.obs.push('A Torre mostra "' + hub + '", mas o caminhão está a mais de 10 km do destino');
-  if (descarga && !longe) x.status = 'NA ORIGEM';
+  if (entregue) { x.status = 'NA ORIGEM'; x.km = x.chegada = x.folga = x.min = null; x.obs.push('O cliente já registrou a chegada no destino, mas a Torre ainda mostra "' + hub + '"'); }
+  else if (chegou) { x.status = 'NA ORIGEM'; x.km = x.min = 0; x.chegada = x.folga = null; }
+  else if (descarga && !longe) x.status = 'NA ORIGEM';
   else if (!emRota && !['SEM PLACA', 'SEM ORIGEM'].includes(x.status)) { x.status = 'AGUARDANDO SAÍDA'; x.km = x.chegada = x.folga = x.min = null; x.naOrigem = false; }
   return x;
 }

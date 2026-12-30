@@ -8,16 +8,18 @@ const dur = m => m === null ? '' : (m < 0 ? '-' : '') + Math.floor(Math.abs(m) /
 let visiveis = [], cargas = [], veiculos = new Map(), origens = {}, lista = [], filtro = {}, sel = null, cliente = 'SHOPEE', mapa, camada, hubEm = 0, mmEm = 0;
 
 /* ---- rotas: fila de 1 por segundo com cache; só coordenadas saem do navegador ---- */
-const cache = new Map(), fila = new Map();
+const cache = new Map(), fila = new Map(), pedidas = new Set();
 const chave = (a, b) => [a.lat.toFixed(3), a.lng.toFixed(3), b.lat.toFixed(4), b.lng.toFixed(4)].join();
 function rota(a, b) {
   const k = chave(a, b), c = cache.get(k);
   if (c && (!c.estimado || Date.now() - c.em < 120000)) return c;
-  fila.set(k, [a, b]);
+  pedidas.add(k);
+  if (!fila.has(k)) fila.set(k, [a, b]);
   if (c) return c;
   /* carro andou: mantém a rota do ponto mais próximo (até 10 km) enquanto recalcula, sem voltar para "Calculando" */
   let perto = null, menor = 10;
   for (const v of cache.values()) if (v.b && v.b.lat === b.lat && v.b.lng === b.lng) { const d = reta(v.a, a); if (d < menor) { menor = d; perto = v; } }
+  fila.get(k)[2] = !perto;
   return perto;
 }
 /* Traçado das ruas. Em rota longa, pontos a menos de 40 m um do outro são descartados para o mapa não pesar. */
@@ -29,7 +31,8 @@ function tracado(pontos) {
   return s;
 }
 async function proximaRota() {
-  const item = fila.entries().next().value;
+  /* quem ainda não tem nenhuma distância passa na frente de quem só andou um pouco */
+  const item = [...fila].find(([, v]) => v[2]) || fila.entries().next().value;
   if (item) {
     const [k, [a, b]] = item;
     try {
@@ -112,11 +115,13 @@ const corPlaca = p => `hsl(${[...p].reduce((h, c) => (h * 31 + c.charCodeAt(0)) 
 
 function desenhar() {
   const agora = Date.now();
-  const todas = ordenar(conflitos(cargas.map(r => avaliar(r, veiculos, origens, agora, rota))));
-  geral = marcarParada(todas, paradoDesde, agora);
+  pedidas.clear();
+  /* cada visão calcula só as próprias rotas */
+  const daVisao = ordenar(noDestino() ? destinos.map(r => avaliarDestino(r, veiculos, origens, agora, rota)) : conflitos(cargas.map(r => avaliar(r, veiculos, origens, agora, rota))));
+  geral = marcarParada(daVisao, paradoDesde, agora);
+  /* posição que já mudou não precisa mais de rota */
+  for (const k of fila.keys()) if (!pedidas.has(k)) fila.delete(k);
   vigiar();
-  if (noDestino()) geral = marcarParada(ordenar(destinos.map(r => avaliarDestino(r, veiculos, origens, agora, rota))), paradoDesde, agora);
-  const daVisao = noDestino() ? geral : todas;
   lista = doCliente(daVisao, cliente);
   pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(daVisao, k).length}</small></button>`).join(''));
   selos();
