@@ -122,6 +122,7 @@ function desenhar() {
   /* posição que já mudou não precisa mais de rota */
   for (const k of fila.keys()) if (!pedidas.has(k)) fila.delete(k);
   vigiar();
+  mostrarDisponiveis(agora);
   lista = doCliente(daVisao, cliente);
   pintar('#clientes', Object.entries(CLIENTES).map(([k, v]) => `<button data-c="${k}" class="${k === cliente ? 'sel' : ''}">${v}<small>${doCliente(daVisao, k).length}</small></button>`).join(''));
   selos();
@@ -265,7 +266,7 @@ function grafico(base) {
 function mostrar(v) {
   aba = v;
   for (const b of $('#abas').children) b.classList.toggle('sel', b.dataset.v === v);
-  for (const n of ['geral', 'mapa', 'cargas', 'alertas']) $('#view-' + n).hidden = n !== v;
+  for (const n of ['geral', 'mapa', 'cargas', 'alertas', 'disp']) $('#view-' + n).hidden = n !== v;
   if (v === 'mapa') mapa?.invalidateSize();
   desenhar();
 }
@@ -342,6 +343,19 @@ function enviarBoletim() {
 /* se as fontes voltam depois de um aviso de parada, o relatório sai na hora */
 const conferirAlerta = () => emitirAlerta((boletim && urgentes().some(i => !sabidos.has(i.chave))) || boletim?.parado && Date.now() - hubEm < 180000 && Date.now() - mmEm < 180000);
 
+/* ---- disponíveis na região: todos os clientes, recalculado a cada atualização ---- */
+let chegadas = null, proximas = [];
+const pontoChegada = r => r.cliente === 'PEGAKI' ? PEGAKI_DESTINOS[destinoPegaki(r)] : DESTINOS[siglas(r.cod_destino).at(-1)];
+function mostrarDisponiveis(agora) {
+  const l = disponiveis(chegadas, proximas, veiculos, agora, pontoChegada);
+  $('#nDisp').textContent = chegadas ? l.length : '';
+  const situacao = x => (x.naRegiao === null ? 'Sem sinal para conferir' : x.naRegiao ? 'Na região (' + x.km + ' km)' : 'Saiu da região (' + x.km + ' km)') + (x.descarregando ? ' · aguardando descarga' : '');
+  const proxima = c => c ? hora(dataBR(c.data_carregamento, c.eta_origem)) + ' · ' + (c.cod_origem || '') : 'Sem carga';
+  pintar('#view-disp tbody', !chegadas ? '<tr><td colspan="8">Aguardando a extensão atualizada enviar as chegadas.</td></tr>'
+    : !l.length ? '<tr><td colspan="8">Nenhuma chegada nas últimas ' + DISP_HORAS + ' horas.</td></tr>'
+    : l.map(x => '<tr>' + [CLIENTES[x.cliente] || x.cliente, x.motorista || x.placa, x.tipo, x.regiao, hora(x.chegou), situacao(x), proxima(x.prox), x.local || ''].map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join(''));
+}
+
 /* ---- vigia de parada: #vigiar=LT1,LT2 no endereço; a LT fica só no navegador ---- */
 const vistos = new Set(), notificados = new Set();
 const chaveParada = x => x.id + '|' + paradoDesde.get(x.placa);
@@ -390,6 +404,7 @@ addEventListener('message', evento => {
     const mudou = cargas.filter(r => prazos.has(r.id) && prazos.get(r.id) !== r.data_carregamento + r.eta_origem + r.status);
     mudou.forEach(r => limpos.delete(r.id));
     viagens = e.data.viagens || [];
+    chegadas = e.data.chegadas || null; proximas = rotas;
     hubEm = e.data.em || Date.now();
     hubJanela = e.source;
     desenhar();

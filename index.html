@@ -161,6 +161,7 @@ tbody tr:nth-child(even){background:#fafbfc}
     <button data-v="geral" class="sel">Visão geral</button>
     <button data-v="mapa">Mapa ao vivo</button>
     <button data-v="cargas">Cargas</button>
+    <button data-v="disp">Disponíveis <span id="nDisp"></span></button>
     <button data-v="alertas">Alertas <span id="nAlertas"></span></button>
   </nav>
   <span id="atualizado" aria-live="off">Aguardando dados</span>
@@ -201,6 +202,11 @@ tbody tr:nth-child(even){background:#fafbfc}
 
   <div id="view-alertas" class="card" hidden><div id="alertas"></div></div>
 
+  <div id="view-disp" class="card" hidden><table>
+    <thead><tr><th>Cliente</th><th>Motorista</th><th>Tipologia</th><th>Região</th><th>Chegou</th><th>Está na região?</th><th>Próxima corrida</th><th>Local atual</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+
   <div id="view-mapa" class="card" hidden>
     <div id="lado"><button id="bImp">Alertas importantes</button><div id="lista"></div></div>
     <div class="area">
@@ -230,6 +236,7 @@ tbody tr:nth-child(even){background:#fafbfc}
 <script src="filtros.js?v=46"></script>
 <script src="destinos.js?v=46"></script>
 <script src="pegaki.js?v=46"></script>
-<script src="app.js?v=46"></script>
+<script src="disponiveis.js?v=47"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>
